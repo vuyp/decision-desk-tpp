@@ -1,0 +1,11 @@
+* text=auto eol=lf
+# Preserve every byte covered by payload.sha256, including third-party notices.
+decision-desk/** -text
+decision-desk/install.sh text eol=lf
+decision-desk/install.ps1 text eol=lf
+decision-desk/*.bat text eol=crlf
+decision-desk/payload.sha256 text eol=lf
+*.jpg binary
+*.png binary
+*.webp binary
+*.woff2 binary

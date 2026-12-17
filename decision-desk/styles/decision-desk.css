@@ -1,0 +1,633 @@
+/* Decision Desk – layout and components.
+
+   The look is a newspaper's results page pinned beside the map:
+
+     type     Georgia for what is news (a state, a candidate, a headline); Franklin Gothic for what is
+              reference (labels, figures, tables, notes). The sans has one weight, so nothing in it is bold:
+              emphasis is full ink against grey ink.
+     colour   one sheet, one ink in three strengths, two hairlines (light.css / dark.css). Blue, red and
+              green are the parties and nothing else; amber is for what needs watching.
+     shape    hairlines and space, not boxes. One radius (2px) for controls, square bars and marks.
+     motion   a control answers the pointer (150ms in, 120ms out), the tab marker slides, a new headline
+              arrives. Nothing else moves, and nothing moves at all under "reduce motion".
+
+   Every rule is namespaced with "dd-" and scoped under .dd-root, so nothing here can restyle the game or
+   another mod. Sizes are in em off a root size tied to window height, the way the game scales its own
+   interface. */
+
+.dd-root {
+    --dd-serif: Georgia, "Times New Roman", "Liberation Serif", "DejaVu Serif", "Noto Serif", Times, serif;
+    --dd-sans: "Franklin Gothic Medium", "Franklin Gothic", "ITC Franklin Gothic", "Libre Franklin", "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", "DejaVu Sans", "Noto Sans", sans-serif;
+    --dd-in: 150ms;
+    --dd-out: 120ms;
+    --dd-press: 90ms;
+    --dd-slide: 240ms;
+    --dd-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    font-family: var(--dd-sans);
+    font-size: clamp(12px, 1.72vh, 20px);
+    font-weight: 400;
+    font-style: normal;
+    line-height: 1.4;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--dd-ink);
+    font-variant-numeric: tabular-nums lining-nums;
+    text-align: left;
+    box-sizing: border-box;
+    -webkit-font-smoothing: antialiased;
+}
+.dd-root *, .dd-root *::before, .dd-root *::after { box-sizing: border-box; }
+.dd-root button { font: inherit; color: inherit; cursor: pointer; }
+.dd-root button:disabled { cursor: default; }
+.dd-root :where(p) { margin: 0; }
+/* The sans has a single weight: emphasis is ink against grey ink, never a faked bold. */
+.dd-root strong, .dd-root b { font-weight: 400; }
+.dd-note strong, .dd-note b, .dd-estimate strong, .dd-swing strong:not([class*="dd-text-"]), .dd-counted-text strong, .dd-after-sub strong, .dd-after-line strong,
+.dd-setting strong, .dd-empty strong, .dd-banner strong, .dd-district-sub b, .dd-hint-text strong { color: var(--dd-ink); }
+.dd-root :focus { outline: none; }
+.dd-root :focus-visible { outline: 2px solid var(--dd-ink); outline-offset: 2px; }
+.dd-root ::-webkit-scrollbar { width: 0.6em; height: 0.6em; border: none; }
+.dd-root ::-webkit-scrollbar-track { background: transparent; }
+.dd-root ::-webkit-scrollbar-thumb { background: var(--dd-rule); border: 2px solid var(--dd-ground); border-radius: 0; }
+.dd-root ::-webkit-scrollbar-thumb:hover { background: var(--dd-ink-3); }
+.dd-hidden { display: none !important; }
+
+.dd-text-d { color: var(--dd-dem); }
+.dd-text-r { color: var(--dd-rep); }
+.dd-dim { color: var(--dd-ink-2); }
+.dd-num { text-align: right; white-space: nowrap; }
+.dd-nowrap { white-space: nowrap; }
+
+/* A small drawn glyph (a tick, a cross, a chevron), in the colour of the words beside it. */
+.dd-icon { display: inline-block; width: 0.85em; height: 0.85em; flex: none; vertical-align: -0.06em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: square; stroke-linejoin: miter; }
+/* The party of a line, as a square of its colour. */
+.dd-mark, .dd-dot { display: inline-block; width: 0.58em; height: 0.58em; flex: none; margin-right: 0.5em; vertical-align: 0.07em; background: var(--dd-ink-3); border-radius: 0; }
+.dd-mark.dd-side-d, .dd-dot.dd-side-d { background: var(--dd-dem); }
+.dd-mark.dd-side-r, .dd-dot.dd-side-r { background: var(--dd-rep); }
+.dd-mark.dd-side-o, .dd-dot.dd-side-o { background: var(--dd-ind); }
+
+/* ---------- controls ---------- */
+
+.dd-btn {
+    display: inline-flex; align-items: center; justify-content: center; height: 2.3em; padding: 0 1em;
+    background: transparent; color: var(--dd-ink) !important; border: 1px solid var(--dd-ink); border-radius: 2px; white-space: nowrap;
+    transition: transform var(--dd-out) var(--dd-ease), background-color var(--dd-out) var(--dd-ease);
+}
+.dd-btn-primary { background: var(--dd-ink); color: var(--dd-ground) !important; }
+.dd-btn:active { transform: translateY(1px) scale(0.985); transition-duration: var(--dd-press); }
+@media (hover: hover) and (pointer: fine) {
+    .dd-btn:hover { transform: translateY(-1px); background: var(--dd-ground-2); transition-duration: var(--dd-in); }
+    .dd-btn-primary:hover { background: color-mix(in srgb, var(--dd-ink) 86%, var(--dd-ground)); }
+    .dd-btn:active { transform: translateY(1px) scale(0.985); }
+}
+
+/* A link: the words in ink on a faint hairline; an ink line is drawn under them on hover. */
+.dd-link {
+    background: none; border: none; padding: 0 0 0.1em; color: var(--dd-ink);
+    background-image: linear-gradient(var(--dd-ink), var(--dd-ink)), linear-gradient(var(--dd-rule), var(--dd-rule));
+    background-repeat: no-repeat; background-position: 0 100%, 0 100%; background-size: 0 1px, 100% 1px;
+    transition: background-size var(--dd-out) var(--dd-ease);
+}
+.dd-link:hover, .dd-link:focus-visible { background-size: 100% 1px, 100% 1px; transition-duration: var(--dd-in); }
+.dd-link-on { background-size: 100% 1px, 100% 1px; }
+.dd-link .dd-icon { margin-right: 0.3em; }
+.dd-more { display: inline-block; margin-top: 0.75em; font-size: 0.875em; }
+/* (a race's place in a table, where a click opens its state on the map) */
+.dd-place { font: inherit; color: inherit; text-align: left; cursor: pointer; }
+
+.dd-select {
+    font: inherit; color: var(--dd-ink); background-color: var(--dd-ground); border: 1px solid var(--dd-rule); border-radius: 2px;
+    padding: 0.32em 1.9em 0.32em 0.6em; appearance: none; -webkit-appearance: none; cursor: pointer;
+    background-image: linear-gradient(45deg, transparent 50%, var(--dd-ink-2) 50%), linear-gradient(135deg, var(--dd-ink-2) 50%, transparent 50%);
+    background-position: calc(100% - 0.95em) 54%, calc(100% - 0.6em) 54%; background-size: 0.36em 0.36em; background-repeat: no-repeat;
+    transition: border-color var(--dd-out) var(--dd-ease);
+}
+.dd-select:hover:not(:disabled) { border-color: var(--dd-ink-2); transition-duration: var(--dd-in); }
+.dd-select:disabled { opacity: 0.45; cursor: default; }
+.dd-select option { background: var(--dd-ground); color: var(--dd-ink); }
+
+/* What is looked for, typed: a field of the menus' make. With a state and a party beside it, at the far end
+   of a page's controls. */
+.dd-search {
+    font: inherit; color: var(--dd-ink); background: var(--dd-ground); border: 1px solid var(--dd-rule); border-radius: 2px;
+    width: 12.5em; padding: 0.32em 0.6em; appearance: none; -webkit-appearance: none; transition: border-color var(--dd-out) var(--dd-ease);
+}
+.dd-search:hover, .dd-search:focus { border-color: var(--dd-ink-2); transition-duration: var(--dd-in); }
+.dd-search::-webkit-search-cancel-button, .dd-search::-webkit-search-decoration { -webkit-appearance: none; display: none; }
+.dd-control-find { margin-left: auto; }
+/* (alone at the head of a list in the Desk: as wide as the list) */
+.dd-find { margin-bottom: 1em; }
+.dd-find .dd-search { width: 100%; }
+.dd-search::placeholder { color: var(--dd-ink-2); opacity: 1; }
+
+/* A choice between a few things: one of them in ink. */
+.dd-seg { display: inline-flex; border: 1px solid var(--dd-rule); border-radius: 2px; overflow: hidden; }
+.dd-seg-item { background: none; border: none; border-right: 1px solid var(--dd-rule); padding: 0.32em 0.8em; color: var(--dd-ink-2) !important; white-space: nowrap; transition: color var(--dd-out) var(--dd-ease), background-color var(--dd-out) var(--dd-ease); }
+.dd-seg-item:last-child { border-right: none; }
+.dd-seg-item:hover:not(:disabled):not(.dd-seg-on) { color: var(--dd-ink) !important; background: var(--dd-ground-2); transition-duration: var(--dd-in); }
+.dd-seg-item:active:not(:disabled):not(.dd-seg-on) { background: var(--dd-ground-3); }
+.dd-seg-item.dd-seg-on { background: var(--dd-ink); color: var(--dd-ground) !important; }
+.dd-seg-item:disabled { opacity: 0.4; }
+.dd-seg-item:focus-visible { outline-offset: -3px; }
+
+.dd-close { display: grid; place-items: center; width: 2em; height: 2em; flex: none; padding: 0; background: none; border: none; border-radius: 2px; color: var(--dd-ink-2); transition: color var(--dd-out) var(--dd-ease), background-color var(--dd-out) var(--dd-ease); }
+.dd-close:hover { color: var(--dd-ink); background: var(--dd-ground-2); transition-duration: var(--dd-in); }
+.dd-close:active { background: var(--dd-ground-3); }
+.dd-close .dd-icon { width: 0.9em; height: 0.9em; }
+
+/* ---------- the strip in the tab bar ---------- */
+
+.dd-ticker {
+    position: absolute; display: inline-flex; align-items: stretch; padding: 0;
+    background: var(--dd-ground); border: 1px solid var(--dd-rule); border-radius: 2px;
+    overflow: hidden; white-space: nowrap; cursor: pointer; z-index: 5;
+    transition: border-color var(--dd-out) var(--dd-ease);
+}
+.dd-ticker > span { display: flex; align-items: center; }
+.dd-ticker:hover { border-color: var(--dd-ink-2); transition-duration: var(--dd-in); }
+.dd-ticker-on { border-color: var(--dd-ink); }
+.dd-ticker-brand { font-family: var(--dd-serif); font-weight: 700; font-size: 1.05em; padding: 0 0.75em; border-right: 1px solid var(--dd-rule); }
+.dd-ticker-clock { padding: 0 0.1em 0 0.75em; }
+.dd-ticker-text { padding: 0 0.85em 0 0.75em; color: var(--dd-ink-2); min-width: 0; }
+.dd-ticker-text > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.dd-ticker-text.dd-side-d, .dd-ticker-text.dd-side-r, .dd-ticker-text.dd-side-o { color: var(--dd-ink); }
+.dd-ticker-tight .dd-ticker-text { display: none; }
+.dd-ticker-tight .dd-ticker-clock { padding-right: 0.75em; }
+.dd-ticker-slim .dd-ticker-clock { display: none; }
+.dd-ticker-slim .dd-ticker-brand { border-right: none; }
+.dd-ticker-none { display: none; }
+.dd-ticker-min .dd-ticker-brand { border-right: none; }
+.dd-ticker-idle .dd-ticker-brand { color: var(--dd-ink-2); }
+/* A new headline arrives. */
+.dd-ticker-flash .dd-ticker-text { animation: dd-arrive 480ms var(--dd-ease); }
+@keyframes dd-arrive {
+    from { opacity: 0; transform: translateY(0.4em); }
+    to { opacity: 1; transform: none; }
+}
+
+/* The first time the mod runs: where the Desk is. */
+.dd-hint { position: absolute; max-width: 27em; padding: 1em 1.15em 1.05em; background: var(--dd-ground); border: 1px solid var(--dd-ink); border-radius: 2px; box-shadow: var(--dd-shadow-small); z-index: 31; }
+.dd-hint-title { font-family: var(--dd-serif); font-weight: 700; font-size: 1.12em; line-height: 1.25; margin-bottom: 0.3em; }
+.dd-hint-text { color: var(--dd-ink-2); font-size: 0.94em; }
+.dd-hint-actions { display: flex; align-items: center; gap: 1.1em; margin-top: 0.9em; }
+
+/* ---------- the Desk panel ---------- */
+
+.dd-panel {
+    position: absolute; display: flex; flex-direction: column;
+    width: min(34em, 44vw); height: min(46em, 82vh);
+    background: var(--dd-ground); border: 1px solid var(--dd-rule); border-radius: 3px; box-shadow: var(--dd-shadow);
+    overflow: hidden; z-index: 30;
+}
+.dd-panel.dd-docked { right: 8px; top: calc(4vh + 14px); bottom: 8px; height: auto; }
+
+.dd-head { display: flex; align-items: flex-start; gap: 0.9em; padding: 0.95em 0.7em 0.55em 1.25em; cursor: move; user-select: none; }
+.dd-head-main { flex: 1; min-width: 0; }
+.dd-head-title { font-family: var(--dd-serif); font-weight: 700; font-size: 1.3em; line-height: 1.2; }
+.dd-head-sub { font-size: 0.84em; color: var(--dd-ink-2); margin-top: 0.2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd-head-clock { font-size: 1.25em; line-height: 1.25; white-space: nowrap; padding-top: 0.06em; }
+
+.dd-tabs { position: relative; display: flex; gap: 1.3em; padding: 0 1.25em; border-bottom: 1px solid var(--dd-rule); }
+.dd-tab { background: none; border: none; padding: 0.45em 0 0.6em; color: var(--dd-ink-2); white-space: nowrap; transition: color var(--dd-out) var(--dd-ease); }
+.dd-tab:hover { color: var(--dd-ink); transition-duration: var(--dd-in); }
+.dd-tab-on { color: var(--dd-ink); }
+.dd-tab:focus-visible { outline-offset: 1px; }
+/* One marker under the tab in view; it slides to the next one. */
+.dd-tab-ind { position: absolute; left: 0; bottom: -1px; width: 1px; height: 2px; background: var(--dd-ink); transform-origin: 0 50%; transform: translateX(var(--dd-x, 0px)) scaleX(var(--dd-w, 0)); transition: transform var(--dd-slide) var(--dd-ease); pointer-events: none; }
+.dd-tab-link { margin-left: auto; color: var(--dd-ink-2); }
+
+.dd-body { flex: 1; overflow-y: auto; padding: 1em 1.25em 1.6em; }
+.dd-empty { padding: 1.6em 0 1em; color: var(--dd-ink-2); max-width: 30em; }
+.dd-empty p + p { margin-top: 0.55em; }
+.dd-empty strong { font-family: var(--dd-serif); font-weight: 700; font-size: 1.15em; }
+.dd-empty.dd-idle { padding: 0.4em 0 1.2em; }
+.dd-note { font-size: 0.875em; line-height: 1.45; color: var(--dd-ink-2); margin-top: 0.7em; max-width: 38em; }
+.dd-note-plain { margin: 0 0 0.45em; }
+/* What there is to know about a state's count: a label and a few words to a line. */
+.dd-facts { margin: 0.7em 0 0.1em; font-size: 0.875em; line-height: 1.4; }
+.dd-fact { display: flex; gap: 0.9em; padding: 0.16em 0; }
+.dd-fact-label { flex: 0 0 5.6em; color: var(--dd-ink-2); }
+
+/* A section: a full rule, and its name in the serif. */
+.dd-section-title {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 1em;
+    margin: 1.7em 0 0.6em; padding-top: 0.55em; border-top: 1px solid var(--dd-ink);
+    font-family: var(--dd-serif); font-weight: 700; font-size: 1.06em; line-height: 1.25;
+}
+/* (The first section of a view sits under the tabs' own rule and needs none.) */
+.dd-body > div > .dd-section-title:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+.dd-section-aside { font-family: var(--dd-sans); font-weight: 400; font-size: 0.8em; color: var(--dd-ink-2); white-space: nowrap; }
+.dd-section-aside .dd-link + .dd-link { margin-left: 1.1em; }
+.dd-section-aside .dd-link:not(.dd-link-on) { color: var(--dd-ink-2); }
+
+/* ---------- the feed ---------- */
+
+.dd-feed-item { display: grid; grid-template-columns: 4.4em minmax(0, 1fr); column-gap: 0.8em; padding: 0.62em 0 0.68em; border-bottom: 1px solid var(--dd-rule-2); }
+.dd-feed-time { font-size: 0.84em; color: var(--dd-ink-2); padding-top: 0.16em; white-space: nowrap; }
+/* The run of the count is set quietly in the sans … */
+.dd-feed-text { color: var(--dd-ink-2); }
+.dd-feed-detail { font-size: 0.875em; color: var(--dd-ink-3); margin-top: 0.14em; }
+.dd-feed-close .dd-feed-text, .dd-feed-lead .dd-feed-text { color: var(--dd-ink); }
+.dd-feed-close .dd-feed-detail, .dd-feed-lead .dd-feed-detail { color: var(--dd-ink-2); }
+/* … and what a desk decides is a headline. */
+.dd-feed-news .dd-feed-text { font-family: var(--dd-serif); font-weight: 700; font-size: 1.07em; line-height: 1.3; color: var(--dd-ink); text-wrap: balance; }
+.dd-feed-news .dd-feed-detail { color: var(--dd-ink-2); margin-top: 0.2em; }
+.dd-feed-news .dd-feed-time { padding-top: 0.26em; }
+.dd-feed-control .dd-feed-text { font-size: 1.22em; }
+.dd-feed-other .dd-feed-text { font-weight: 400; }
+/* Whose call it is, or what kind of report: a word in the sans before the line. */
+.dd-kicker { font-family: var(--dd-sans); font-weight: 400; font-size: 0.82em; color: var(--dd-ink-2); margin-right: 0.6em; white-space: nowrap; }
+.dd-feed-news .dd-kicker { font-size: 0.77em; }
+.dd-kicker-own { color: var(--dd-ink); }
+.dd-kicker-alert { color: var(--dd-alert); }
+
+/* ---------- where a race stands ---------- */
+
+.dd-status { display: inline-flex; align-items: center; gap: 0.35em; font-size: 0.9em; color: var(--dd-ink-2); white-space: nowrap; }
+/* Whose verdict it is, where several desks are at work: the desk's name, in grey, before the words. */
+.dd-status-desk { color: var(--dd-ink-2); margin-right: 0.2em; }
+.dd-status-close, .dd-status-recount { color: var(--dd-alert); }
+.dd-status-called { color: var(--dd-ink); }
+.dd-status-called .dd-icon { color: var(--dd-ind); }
+.dd-status-called.dd-side-d .dd-icon { color: var(--dd-dem); }
+.dd-status-called.dd-side-r .dd-icon { color: var(--dd-rep); }
+
+.dd-race-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; }
+.dd-race-title { font-family: var(--dd-serif); font-weight: 700; font-size: 1.5em; line-height: 1.15; }
+.dd-race-office { font-family: var(--dd-sans); font-weight: 400; font-size: 0.6em; color: var(--dd-ink-2); margin-left: 0.55em; white-space: nowrap; }
+.dd-counted { margin: 0.6em 0 0.9em; }
+.dd-counted-text { font-size: 0.9em; color: var(--dd-ink-2); margin-bottom: 0.45em; }
+.dd-bar { height: 3px; background: var(--dd-rule); overflow: hidden; }
+.dd-bar-fill { height: 100%; background: var(--dd-ink-2); }
+.dd-bar-fill.dd-side-d { background: var(--dd-dem); }
+.dd-bar-fill.dd-side-r { background: var(--dd-rep); }
+.dd-bar-fill.dd-side-o { background: var(--dd-ind); }
+.dd-bar-neutral { background: var(--dd-ink-2); }
+.dd-bar-accent { background: var(--dd-alert); }
+
+/* The board: one line a candidate. */
+.dd-board { border-top: 1px solid var(--dd-rule); }
+.dd-board-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 4.4em; column-gap: 1em; align-items: baseline; padding: 0.55em 0 0.62em; border-bottom: 1px solid var(--dd-rule); }
+.dd-board-name { font-family: var(--dd-serif); font-weight: 700; font-size: 1.12em; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd-board-party, .dd-board-inc { font-family: var(--dd-sans); font-weight: 400; font-size: 0.78em; color: var(--dd-ink-2); margin-left: 0.5em; }
+.dd-board-won { display: inline-block; width: 0.58em; margin-right: 0.5em; }
+.dd-board-won .dd-icon { width: 0.8em; height: 0.8em; margin-left: -0.11em; vertical-align: -0.04em; stroke-width: 2.4; }
+.dd-board-won.dd-side-d { color: var(--dd-dem); }
+.dd-board-won.dd-side-r { color: var(--dd-rep); }
+.dd-board-won.dd-side-o { color: var(--dd-ind); }
+.dd-board-votes { text-align: right; color: var(--dd-ink-2); font-size: 0.94em; }
+.dd-board-share { text-align: right; font-size: 1.25em; line-height: 1.2; }
+.dd-board-bar { grid-column: 1 / -1; margin-top: 0.42em; }
+.dd-board-bar .dd-bar { background: none; }
+
+/* Which desks have called it: a column a desk. */
+.dd-calls { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 0.5em; margin-top: 0.85em; padding-bottom: 0.7em; border-bottom: 1px solid var(--dd-rule-2); }
+.dd-call { min-width: 0; }
+.dd-call-desk { font-size: 0.8em; color: var(--dd-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd-call-own .dd-call-desk { color: var(--dd-ink); }
+.dd-call-mark { display: flex; align-items: center; gap: 0.3em; margin-top: 0.1em; font-size: 0.9em; color: var(--dd-ink-3); white-space: nowrap; }
+.dd-call-made .dd-call-mark { color: var(--dd-ink); }
+.dd-call-made .dd-icon { color: var(--dd-ind); }
+.dd-call-made.dd-side-d .dd-icon { color: var(--dd-dem); }
+.dd-call-made.dd-side-r .dd-icon { color: var(--dd-rep); }
+.dd-call-alert .dd-call-mark { color: var(--dd-alert); }
+
+/* Where it is heading. */
+.dd-estimate, .dd-swing { margin-top: 0.9em; font-size: 0.9em; line-height: 1.45; color: var(--dd-ink-2); }
+.dd-estimate-label { color: var(--dd-ink-2); }
+.dd-gauge { position: relative; height: 3px; background: var(--dd-rule); margin: 1em 0 0.4em; }
+.dd-gauge-mid { position: absolute; left: 50%; top: -0.32em; bottom: -0.32em; width: 1px; background: var(--dd-ink-3); }
+.dd-gauge-band { position: absolute; top: 0; bottom: 0; background: var(--dd-ink-2); }
+.dd-gauge-mark { position: absolute; top: -0.3em; bottom: -0.3em; width: 2px; margin-left: -1px; background: var(--dd-ink); }
+.dd-gauge-ends { display: flex; justify-content: space-between; font-size: 0.9em; color: var(--dd-ink-3); }
+.dd-chance { display: flex; align-items: center; gap: 0.75em; margin-top: 0.7em; }
+.dd-chance-side { white-space: nowrap; color: var(--dd-ind); }
+.dd-chance-side.dd-side-d { color: var(--dd-dem); }
+.dd-chance-side.dd-side-r { color: var(--dd-rep); }
+.dd-chance-bar { flex: 1; display: flex; gap: 2px; height: 3px; }
+.dd-chance-fill { height: 100%; background: var(--dd-ind); }
+.dd-chance-fill.dd-side-d { background: var(--dd-dem); }
+.dd-chance-fill.dd-side-r { background: var(--dd-rep); }
+.dd-needs { margin-top: 0.6em; }
+
+/* After the count: the canvass and recounts. */
+.dd-after { padding: 0; }
+.dd-after-line { font-size: 0.95em; color: var(--dd-ink-2); }
+.dd-after-line strong { font-family: var(--dd-serif); font-weight: 700; font-size: 1.08em; }
+.dd-after-sub { font-size: 0.875em; color: var(--dd-ink-2); margin-top: 0.25em; }
+.dd-after-progress { margin-top: 0.6em; }
+.dd-after-progress .dd-bar { margin-top: 0.4em; }
+.dd-after-table { margin-top: 0.7em; }
+.dd-after-table td:first-child { color: var(--dd-ink-2); }
+.dd-after-now td { border-bottom: none; }
+.dd-recount { margin-bottom: 1.4em; }
+.dd-recount .dd-race-head { margin-bottom: 0.45em; }
+.dd-recount-title { font-family: var(--dd-serif); font-weight: 700; font-size: 1.12em; line-height: 1.25; }
+
+/* County benchmarks; the desks side by side. */
+.dd-benchmarks .dd-swing { margin-top: 0.45em; }
+.dd-bench { margin-top: 0.7em; }
+.dd-bench .dd-row-open td { color: var(--dd-ink-2); }
+.dd-desks td, .dd-desks th { white-space: nowrap; padding-left: 0.42em; padding-right: 0.42em; }
+.dd-desks .dd-row-own td:first-child { font-family: var(--dd-serif); font-weight: 700; }
+.dd-desk-notes .dd-note-plain { margin: 0.5em 0; }
+.dd-text-warn { color: var(--dd-alert); }
+
+/* Ballot types: one tone; the name says which. */
+.dd-method { display: grid; grid-template-columns: 8.4em 6.6em minmax(2em, 1fr) 4.4em; column-gap: 0.8em; align-items: center; padding: 0.32em 0; font-size: 0.9em; }
+.dd-method-share { color: var(--dd-ink-2); white-space: nowrap; }
+.dd-method-counted { text-align: right; white-space: nowrap; }
+.dd-m-early, .dd-m-mail, .dd-m-eday, .dd-m-late { background: var(--dd-ink-2); }
+
+/* ---------- tables ---------- */
+
+.dd-table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+.dd-table th { text-align: left; font-weight: 400; font-size: 0.9em; color: var(--dd-ink-2); padding: 0.3em 0.55em 0.4em; border-bottom: 1px solid var(--dd-rule); white-space: nowrap; vertical-align: bottom; }
+.dd-table th.dd-num { text-align: right; }
+.dd-table td { padding: 0.42em 0.55em; border-bottom: 1px solid var(--dd-rule-2); vertical-align: baseline; }
+.dd-table td:first-child, .dd-table th:first-child { padding-left: 0; }
+.dd-table td:last-child, .dd-table th:last-child { padding-right: 0; }
+.dd-row-done td { color: var(--dd-ink-2); }
+.dd-table + .dd-note { margin-top: 1em; }
+/* The rounds of a ranked-choice tabulation, a column each. */
+.dd-rounds { margin-top: 0.8em; }
+.dd-rounds td:first-child { white-space: nowrap; }
+.dd-rounds td strong { font-weight: 700; color: var(--dd-ink); }
+.dd-row-link { cursor: pointer; }
+/* How much of each kind of ballot a county has counted: four ticks, in the order early, mail, day, late. */
+.dd-mini { display: inline-flex; width: 3em; height: 0.5em; margin-right: 0.55em; vertical-align: 0.04em; gap: 1px; }
+.dd-mini-seg { flex: 1 1 0; background: var(--dd-ink); }
+
+/* The score so far: figures on a rule, not in boxes. */
+.dd-tally { display: flex; margin: 0.5em 0 0.2em; border-top: 1px solid var(--dd-rule); border-bottom: 1px solid var(--dd-rule); }
+.dd-tally-cell { flex: 1 1 0; min-width: 0; padding: 0.6em 0.8em 0.7em; font-size: 0.84em; line-height: 1.3; color: var(--dd-ink-2); border-left: 1px solid var(--dd-rule-2); }
+.dd-tally-cell:first-child { padding-left: 0; border-left: none; }
+.dd-tally-cell strong { display: block; font-size: 2em; line-height: 1.1; }
+.dd-tally-cell.dd-side-d strong { color: var(--dd-dem); }
+.dd-tally-cell.dd-side-r strong { color: var(--dd-rep); }
+.dd-tally-cell.dd-side-o strong { color: var(--dd-ind); }
+
+/* ---------- settings ---------- */
+
+.dd-setting { display: flex; gap: 0.8em; align-items: flex-start; padding: 0.85em 0; border-bottom: 1px solid var(--dd-rule-2); cursor: pointer; }
+.dd-settings-lead { margin: 0 0 0.3em; padding-bottom: 0.85em; border-bottom: 1px solid var(--dd-rule-2); max-width: none; }
+/* A setting without a tick box lines up with the words of the ones that have one. */
+.dd-setting-select, .dd-setting-range { padding-left: 1.77em; }
+.dd-setting-note { display: block; font-size: 0.875em; line-height: 1.45; color: var(--dd-ink-2); margin-top: 0.2em; }
+.dd-setting input[type="checkbox"] {
+    appearance: none; -webkit-appearance: none; flex: none; display: grid; place-content: center;
+    width: 1.1em; height: 1.1em; margin: 0.16em 0 0; border: 1px solid var(--dd-ink-2); border-radius: 2px; background: transparent; cursor: pointer;
+    transition: background-color var(--dd-out) var(--dd-ease), border-color var(--dd-out) var(--dd-ease);
+}
+.dd-setting input[type="checkbox"]::after { content: ""; width: 0.56em; height: 0.3em; margin-top: -0.1em; border-left: 2px solid var(--dd-ground); border-bottom: 2px solid var(--dd-ground); transform: rotate(-45deg); opacity: 0; }
+.dd-setting input[type="checkbox"]:checked { background: var(--dd-ink); border-color: var(--dd-ink); }
+.dd-setting input[type="checkbox"]:checked::after { opacity: 1; }
+.dd-setting-range { flex-wrap: wrap; cursor: default; }
+.dd-setting-select { justify-content: space-between; cursor: default; }
+.dd-setting-select > span:first-child { flex: 1; }
+.dd-setting-select .dd-select { flex: none; align-self: center; }
+.dd-setting-range > span:first-child { flex: 1 1 100%; }
+.dd-setting-range input[type="range"] { flex: 1; height: 1.4em; margin: 0; background: transparent; appearance: none; -webkit-appearance: none; cursor: pointer; }
+.dd-setting-range input[type="range"]::-webkit-slider-runnable-track { height: 3px; background: var(--dd-rule); border: none; box-shadow: none; }
+.dd-setting-range input[type="range"]::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 0.75em; height: 1.2em; margin-top: calc(-0.6em + 1.5px); background: var(--dd-ink); border: none; border-radius: 1px; box-shadow: none; }
+.dd-setting-value { min-width: 2em; text-align: right; }
+.dd-check { display: flex; align-items: center; gap: 0.6em; margin-top: 1em; font-size: 0.875em; color: var(--dd-ink-2); cursor: pointer; }
+.dd-check input { appearance: none; -webkit-appearance: none; flex: none; display: grid; place-content: center; width: 1.1em; height: 1.1em; margin: 0; border: 1px solid var(--dd-ink-2); border-radius: 2px; background: transparent; cursor: pointer; }
+.dd-check input::after { content: ""; width: 0.56em; height: 0.3em; margin-top: -0.1em; border-left: 2px solid var(--dd-ground); border-bottom: 2px solid var(--dd-ground); transform: rotate(-45deg); opacity: 0; }
+.dd-check input:checked { background: var(--dd-ink); border-color: var(--dd-ink); }
+.dd-check input:checked::after { opacity: 1; }
+
+/* ---------- the full-window pages: Shifts & Upsets, Congressional Districts ---------- */
+
+.dd-modal { position: fixed; inset: 0; z-index: 2147483647; display: flex; align-items: center; justify-content: center; background: var(--dd-veil); }
+.dd-modal-window { width: min(96vw, 112em); height: 94vh; display: flex; flex-direction: column; overflow: hidden; background: var(--dd-ground); border: 1px solid var(--dd-rule); border-radius: 3px; box-shadow: var(--dd-shadow); }
+.dd-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1em; padding: 1.5em 1.2em 1em 2em; }
+.dd-modal-title { font-family: var(--dd-serif); font-weight: 700; font-size: 2em; line-height: 1.12; letter-spacing: -0.005em; }
+.dd-modal-head .dd-head-sub { font-size: 0.95em; margin-top: 0.4em; white-space: normal; max-width: 62em; }
+.dd-modal-controls { display: flex; flex-wrap: wrap; gap: 0.9em 2em; padding: 0.2em 2em 1.15em; border-bottom: 1px solid var(--dd-ink); }
+.dd-modal-controls:empty { padding-bottom: 0; }
+.dd-control { display: flex; flex-direction: column; gap: 0.35em; }
+.dd-control label { font-size: 0.8125em; color: var(--dd-ink-2); }
+/* (The body is a query container: the layouts below change with its width in em, not the window's in px.) */
+.dd-modal-body { flex: 1; overflow-y: auto; padding: 1.5em 2em 2.2em; container-type: inline-size; container-name: dd-page; }
+/* Something to know about what is on show: a line between two rules. */
+.dd-banner { padding: 0.65em 0 0.7em; margin-bottom: 1.2em; border-top: 1px solid var(--dd-rule); border-bottom: 1px solid var(--dd-rule); font-size: 0.92em; line-height: 1.45; color: var(--dd-ink-2); max-width: 62em; }
+
+/* The figures at the head of a page: on one rule, a column each. */
+.dd-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 1.8em; border-top: 1px solid var(--dd-rule); border-bottom: 1px solid var(--dd-rule); }
+/* (a row of five: a state's districts with how equal they are) */
+.dd-cards.dd-cards-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.dd-card { min-width: 0; padding: 0.8em 1.25em 0.95em; border-left: 1px solid var(--dd-rule-2); }
+.dd-card:first-child { padding-left: 0; border-left: none; }
+.dd-card-title { font-size: 0.8125em; color: var(--dd-ink-2); }
+.dd-card-value { font-size: 1.7em; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd-card-note { font-size: 0.84em; line-height: 1.4; color: var(--dd-ink-2); text-wrap: balance; }
+
+.dd-split { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 2.6em; align-items: start; }
+/* (A table too wide for its side scrolls inside it; it never runs under the chart.) */
+.dd-split-list { min-width: 0; overflow-x: auto; }
+.dd-split-list .dd-banner { max-width: none; }
+/* Beside a table there is only text to read: the table takes more of the width. */
+.dd-split-text { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr); }
+.dd-split-chart { position: sticky; top: 0; }
+.dd-chart-title { font-family: var(--dd-serif); font-weight: 700; font-size: 1.06em; line-height: 1.3; padding-top: 0.55em; margin-bottom: 0.6em; border-top: 1px solid var(--dd-ink); }
+.dd-scatter { display: block; width: min(100%, 62vh); height: auto; }
+.dd-plot { fill: none; stroke: var(--dd-rule); }
+.dd-quad-d { fill: var(--dd-dem-wash); }
+.dd-quad-r { fill: var(--dd-rep-wash); }
+.dd-grid { stroke: var(--dd-rule-2); stroke-width: 1; }
+.dd-axis { stroke: var(--dd-ink-3); stroke-width: 1; }
+.dd-diagonal { stroke: var(--dd-ink-2); stroke-width: 1; stroke-dasharray: 4 4; }
+.dd-tick { fill: var(--dd-ink-2); font-size: 9.5px; }
+.dd-axis-label { fill: var(--dd-ink-2); font-size: 10.5px; }
+.dd-quad-label { fill: currentColor; font-size: 9.5px; }
+.dd-point { stroke: var(--dd-ground); stroke-width: 0.6; opacity: 0.82; fill: var(--dd-ind); }
+.dd-point.dd-side-d { fill: var(--dd-dem); }
+.dd-point.dd-side-r { fill: var(--dd-rep); }
+.dd-point.dd-point-flip { stroke: var(--dd-ink); stroke-width: 1.4; opacity: 1; }
+.dd-point.dd-point-on { stroke: var(--dd-ink); stroke-width: 2.4; opacity: 1; }
+
+.dd-table-big { font-size: 0.95em; }
+.dd-table-big td { padding: 0.5em 0.6em; }
+.dd-table-big tbody tr:hover td, .dd-table-big tbody tr.dd-row-on td { background: var(--dd-ground-2); }
+.dd-table-big td strong, .dd-table-big td b { font-family: var(--dd-serif); font-weight: 700; }
+.dd-table-big td.dd-num strong { font-family: var(--dd-sans); font-weight: 400; }
+.dd-table-big td:not(.dd-shiftcol) { white-space: nowrap; }
+/* A cell with a word after the name gives way first: the word goes under the name. */
+.dd-table-big td:has(> .dd-badge), .dd-table-big td:has(> .dd-tag) { white-space: normal; }
+.dd-table-big td:has(> .dd-badge) > strong, .dd-table-big td:has(> .dd-tag) > strong, .dd-table-big td:has(> .dd-badge) > b, .dd-table-big td:has(> .dd-tag) > b { white-space: nowrap; }
+.dd-table-big td.dd-wrap { white-space: normal; }
+.dd-shiftcol { width: 22%; }
+/* The head of a two-sided bar: what left means, what right means. */
+.dd-shifthead { display: flex; justify-content: space-between; gap: 1em; }
+.dd-shiftbar { position: relative; height: 0.5em; min-width: 6em; }
+.dd-shiftbar-mid { position: absolute; left: 50%; top: -0.25em; bottom: -0.25em; width: 1px; background: var(--dd-ink-3); }
+.dd-shiftbar-fill { position: absolute; top: 0; bottom: 0; background: var(--dd-ind); }
+.dd-shiftbar-fill.dd-side-d { background: var(--dd-dem); }
+.dd-shiftbar-fill.dd-side-r { background: var(--dd-rep); }
+.dd-shiftbar-fill.dd-shiftbar-under { opacity: 0.5; }
+/* A word after a name: what office, what happened to the seat, whose it is. Words, not labels in boxes. */
+.dd-tag { font-family: var(--dd-sans); font-weight: 400; font-size: 0.84em; color: var(--dd-ink-2); margin-left: 0.7em; white-space: nowrap; }
+.dd-tag.dd-tag-warn, .dd-tag-part { color: var(--dd-alert); }
+.dd-badge { font-family: var(--dd-sans); font-weight: 400; font-size: 0.84em; color: var(--dd-ink-2); margin-left: 0.7em; white-space: nowrap; }
+.dd-badge-flip.dd-side-d, .dd-badge-above.dd-side-d { color: var(--dd-dem); }
+.dd-badge-flip.dd-side-r, .dd-badge-above.dd-side-r { color: var(--dd-rep); }
+.dd-badge-flip.dd-side-o, .dd-badge-above.dd-side-o { color: var(--dd-ind); }
+.dd-badge-you { color: var(--dd-alert); }
+.dd-table-big tbody tr.dd-row-you td:first-child { box-shadow: none; }
+
+.dd-upset { display: grid; grid-template-columns: 2em minmax(0, 1fr) 6.5em; gap: 1em; align-items: start; padding: 0.95em 0 1em; border-bottom: 1px solid var(--dd-rule-2); }
+.dd-upset.dd-row-on { background: var(--dd-ground-2); }
+.dd-upset-rank { color: var(--dd-ink-3); padding-top: 0.12em; }
+.dd-upset-title strong { font-family: var(--dd-serif); font-weight: 700; font-size: 1.12em; }
+.dd-upset-winner { margin-top: 0.2em; }
+.dd-upset-why { margin: 0.4em 0 0; padding-left: 1.1em; font-size: 0.9em; line-height: 1.45; color: var(--dd-ink-2); }
+.dd-upset-score { text-align: right; }
+.dd-upset-score strong { display: block; font-size: 1.7em; line-height: 1.05; }
+.dd-upset-score span { display: block; font-size: 0.8125em; color: var(--dd-ink-2); white-space: nowrap; }
+.dd-upset-score .dd-upset-basis { color: var(--dd-ink-3); }
+
+/* Candidate WAR */
+.dd-war-up { color: var(--dd-ink); }
+.dd-war-down { color: var(--dd-ink-2); }
+.dd-card-value.dd-war-down { color: var(--dd-ink-2); }
+.dd-split-chart .dd-note-plain { margin: 0 0 0.8em; font-size: 0.9em; line-height: 1.5; }
+.dd-split-chart .dd-note-plain:last-child { margin-bottom: 0; }
+
+/* Better Election Maps looks through every image on the page for candidates' portraits, including the
+   several hundred on the page that lies hidden behind the election-night screen, which makes the first hover
+   over each state take a second or two (see src/compat/better-maps.js). Its search skips images that are not
+   visible, so those – which nobody can see anyway – are made fully transparent. The rule applies only while
+   the game's election-night element is in the page (the game removes it when the screen is closed), only
+   with that mod, and only once the mod has checked that the screen is opaque and covers the window. */
+html.dd-night-covers-page body:has(> #electNightDiv):has(> #better-maps-tooltip) > #firstContainDiv canvas,
+html.dd-night-covers-page body:has(> #electNightDiv):has(> #better-maps-tooltip) > #firstContainDiv img { opacity: 0 !important; }
+
+@container dd-page (max-width: 78em) {
+    .dd-split { grid-template-columns: minmax(0, 1fr); }
+    .dd-split-chart { position: static; max-width: 36em; }
+}
+@container dd-page (max-width: 78em) {
+    .dd-cards.dd-cards-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .dd-cards-5 .dd-card:nth-child(4) { padding-left: 0; border-left: none; }
+    .dd-cards-5 .dd-card:nth-child(n + 4) { border-top: 1px solid var(--dd-rule-2); }
+}
+@container dd-page (max-width: 60em) {
+    .dd-cards, .dd-cards.dd-cards-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dd-cards-5 .dd-card:nth-child(4) { padding-left: 1.25em; border-left: 1px solid var(--dd-rule-2); }
+    .dd-card:nth-child(odd) { padding-left: 0; border-left: none; }
+    .dd-card:nth-child(n + 3) { border-top: 1px solid var(--dd-rule-2); }
+}
+
+/* ---------- Congressional districts ---------- */
+
+.dd-split-districts { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+.dd-split-list > .dd-banner { margin-bottom: 1em; }
+.dd-split-map { position: sticky; top: 0; }
+.dd-split-map > .dd-note-plain { margin-bottom: 0.7em; }
+.dd-map { position: relative; background: var(--dd-ground-2); border: 1px solid var(--dd-rule-2); overflow: hidden; }
+.dd-map-svg { display: block; width: 100%; height: min(58vh, 44em); cursor: grab; user-select: none; }
+.dd-map-svg:active { cursor: grabbing; }
+.dd-map-district { stroke: none; cursor: pointer; }
+.dd-map-district:hover { filter: brightness(1.1); }
+.dd-map-counties path { fill: none; stroke: rgba(0, 0, 0, 0.3); stroke-width: 0.6px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.dd-map-lines path { fill: none; stroke: #ffffff; stroke-width: 1.4px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.dd-map-before path { fill: none; stroke: #101216; stroke-width: 1.5px; stroke-dasharray: 5 3.5; stroke-linecap: butt; vector-effect: non-scaling-stroke; pointer-events: none; }
+/* The key to the lines: each sample is a line across a patch of district colour, so that it reads the same in
+   the light and the dark theme (the lines themselves are white and near-black on the map in both). */
+.dd-map-key i { display: inline-block; width: 2.6em; height: 0.95em; margin: 0 0.5em 0 0; vertical-align: -0.12em; background: linear-gradient(#ffffff, #ffffff) center / 100% 2px no-repeat, hsl(0, 58%, 50%); }
+.dd-map-key i.dd-map-key-before { margin-left: 1.4em; background: repeating-linear-gradient(90deg, #101216 0 5px, transparent 5px 8.5px) center / 100% 2px no-repeat, hsl(0, 58%, 50%); }
+.dd-map-hint { position: absolute; left: 0.6em; bottom: 0.6em; font-size: 0.8125em; line-height: 1.5; color: #f1eee7; background: rgba(21, 20, 19, 0.66); padding: 0.1em 0.55em; pointer-events: none; }
+.dd-map-tip { position: absolute; z-index: 3; pointer-events: none; background: var(--dd-ground); color: var(--dd-ink-2); border: 1px solid var(--dd-ink); border-radius: 2px; box-shadow: var(--dd-shadow-small); padding: 0.5em 0.8em 0.55em; font-size: 0.875em; line-height: 1.45; white-space: nowrap; }
+.dd-map-tip-head { font-family: var(--dd-serif); font-weight: 700; font-size: 1.18em; color: var(--dd-ink); }
+.dd-map-tip-head + .dd-map-tip-line { color: var(--dd-ink); }
+.dd-map-selected { fill: none; stroke: var(--dd-ink); stroke-width: 3px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.dd-map-highlight { fill: rgba(255, 255, 255, 0.45); stroke: #ffffff; stroke-width: 2.4px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.dd-map-cities { pointer-events: none; }
+.dd-map-city-dot { fill: #111111; stroke: #ffffff; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.dd-map-city-name { fill: #111111; stroke: #ffffff; paint-order: stroke; stroke-linejoin: round; font-family: var(--dd-sans); font-weight: 400; }
+.dd-map-controls { position: absolute; right: 0.6em; bottom: 0.6em; display: flex; gap: 0.3em; }
+.dd-map-zoom { min-width: 2em; height: 2em; padding: 0 0.6em; background: var(--dd-ground); color: var(--dd-ink) !important; border: 1px solid var(--dd-rule); border-radius: 2px; transition: background-color var(--dd-out) var(--dd-ease), border-color var(--dd-out) var(--dd-ease); }
+.dd-map-zoom:hover { background: var(--dd-ground-2); border-color: var(--dd-ink-2); transition-duration: var(--dd-in); }
+.dd-map-zoom:active { background: var(--dd-ground-3); }
+.dd-map-legend { display: flex; flex-wrap: wrap; gap: 0.3em 1.1em; margin-top: 0.7em; font-size: 0.84em; color: var(--dd-ink-2); }
+.dd-map-legend-item i { display: inline-block; width: 1.1em; height: 0.75em; margin-right: 0.45em; vertical-align: -0.04em; border: 1px solid rgba(0, 0, 0, 0.25); }
+/* A seat mix: so many safe, leaning and competitive seats, in the map's own colours. */
+.dd-mixbar { display: flex; height: 1.3em; overflow: hidden; background: var(--dd-rule-2); font-size: 0.74em; line-height: 1.3em; min-width: 7em; }
+.dd-card-value .dd-mixbar { margin: 0.72em 0 0.62em; font-size: 0.45em; height: 1.6em; line-height: 1.6em; }
+.dd-mixbar span { display: block; text-align: center; color: #ffffff; text-shadow: 0 0 2px rgba(0, 0, 0, 0.7); overflow: hidden; }
+.dd-mixcell { width: 34%; }
+.dd-districts-states td { padding-top: 0.45em; padding-bottom: 0.45em; }
+.dd-district-head { margin-bottom: 1.2em; }
+.dd-district-title { font-family: var(--dd-serif); font-weight: 700; font-size: 2em; line-height: 1.15; margin-top: 0.3em; }
+.dd-district-sub { color: var(--dd-ink-2); font-size: 0.95em; margin-top: 0.15em; }
+.dd-district-block { padding: 0.6em 0 1.2em; border-top: 1px solid var(--dd-ink); }
+.dd-block-title { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; font-family: var(--dd-serif); font-weight: 700; font-size: 1.06em; line-height: 1.3; margin-bottom: 0.65em; }
+.dd-block-side { font-family: var(--dd-sans); font-weight: 400; font-size: 0.84em; color: var(--dd-ink-2); }
+.dd-block-side.dd-text-d { color: var(--dd-dem); }
+.dd-block-side.dd-text-r { color: var(--dd-rep); }
+/* Who lives in a district: Democrats, others, Republicans. */
+.dd-makeup { display: flex; gap: 2px; height: 1.6em; overflow: hidden; font-size: 0.84em; line-height: 1.6em; }
+.dd-makeup span { display: block; text-align: center; color: var(--dd-on-party); overflow: hidden; white-space: nowrap; }
+.dd-makeup .dd-side-d { background: var(--dd-dem); }
+.dd-makeup .dd-side-r { background: var(--dd-rep); }
+.dd-makeup .dd-side-o { background: var(--dd-ink-3); color: var(--dd-ground); }
+.dd-makeup-small { height: 0.5em; min-width: 6em; gap: 1px; }
+.dd-made td { padding-top: 0.3em; padding-bottom: 0.3em; }
+.dd-sharecell { width: 34%; white-space: nowrap; }
+.dd-sharebar { display: inline-block; width: calc(100% - 3.4em); height: 3px; background: var(--dd-rule); overflow: hidden; vertical-align: middle; }
+.dd-sharebar span { display: block; height: 100%; background: var(--dd-ink-2); }
+.dd-sharepct { display: inline-block; width: 3.2em; text-align: right; color: var(--dd-ink-2); }
+.dd-voted-year { font-size: 1.05em; margin: 0.9em 0 0.15em; }
+.dd-voted-year:first-of-type { margin-top: 0.1em; }
+.dd-voted-note { font-size: 0.8em; color: var(--dd-ink-2); margin-left: 0.8em; }
+.dd-voted td { border-bottom-color: transparent; padding-top: 0.22em; padding-bottom: 0.22em; }
+.dd-ahead { white-space: nowrap; color: var(--dd-ink-2); }
+
+/* A word from the mod while the game's own pages are open. */
+.dd-toast { position: fixed; right: 1.2em; bottom: 1.2em; z-index: 2147483000; max-width: 28em; background: var(--dd-ground); color: var(--dd-ink); border: 1px solid var(--dd-ink); border-radius: 2px; box-shadow: var(--dd-shadow-small); padding: 0.8em 1em 0.85em; cursor: pointer; }
+.dd-toast b { display: block; font-family: var(--dd-serif); font-weight: 700; font-size: 1.06em; margin-bottom: 0.2em; }
+.dd-toast .dd-toast-sub { color: var(--dd-ink-2); font-size: 0.9em; line-height: 1.45; }
+
+@container dd-page (max-width: 70em) {
+    .dd-split-districts { grid-template-columns: minmax(0, 1fr); }
+    .dd-split-map { position: static; }
+}
+
+/* Nothing moves for a player who has asked for that: states still change, at once. */
+@media (prefers-reduced-motion: reduce) {
+    .dd-root, .dd-root *, .dd-root *::before, .dd-root *::after { transition-duration: 0.01ms !important; animation: none !important; }
+    .dd-btn:hover, .dd-btn:active { transform: none; }
+}
+
+/* ---------- ratings ---------- */
+
+/* A rating: the side's colour, fuller the surer; a Toss-up has none. */
+.dd-rate { display: inline-block; min-width: 5.8em; padding: 0.14em 0.55em 0.16em; font-size: 0.92em; text-align: center; white-space: nowrap; color: var(--dd-ink); }
+.dd-rate-none { color: var(--dd-ink-3); }
+.dd-rate-0 { background: var(--dd-ground-3); }
+.dd-rate-d4 { background: var(--dd-dem); color: var(--dd-ground); }
+.dd-rate-d3 { background: color-mix(in srgb, var(--dd-dem) 60%, var(--dd-ground)); }
+.dd-rate-d2 { background: color-mix(in srgb, var(--dd-dem) 30%, var(--dd-ground)); }
+.dd-rate-d1 { background: color-mix(in srgb, var(--dd-dem) 15%, var(--dd-ground)); }
+.dd-rate-r4 { background: var(--dd-rep); color: var(--dd-ground); }
+.dd-rate-r3 { background: color-mix(in srgb, var(--dd-rep) 60%, var(--dd-ground)); }
+.dd-rate-r2 { background: color-mix(in srgb, var(--dd-rep) 30%, var(--dd-ground)); }
+.dd-rate-r1 { background: color-mix(in srgb, var(--dd-rep) 15%, var(--dd-ground)); }
+/* A rating that moved in the last few weeks; one the result went against. */
+.dd-rate-moved { box-shadow: inset 0 -2px 0 var(--dd-ink); }
+.dd-rate-miss { box-shadow: 0 0 0 2px var(--dd-ground), 0 0 0 3px var(--dd-alert); }
+/* The spread of a rater's ratings, safest Democratic seats first. */
+.dd-ratebar { display: flex; height: 0.4em; margin: 0.6em 0 0.55em; }
+.dd-ratebar span { min-width: 1px; }
+.dd-cards.dd-cards-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dd-ratings th:nth-child(n+3), .dd-ratings td:nth-child(n+3) { width: 9em; }
+.dd-moves { width: auto; }
+.dd-moves td { padding-right: 1.8em; white-space: nowrap; }
+.dd-moves-to { margin: 0 0.7em; }
+/* The raters' last word on a race, in the Desk: a rating each, on one line. */
+.dd-rated { display: flex; flex-wrap: wrap; gap: 0.2em 1.4em; margin-top: 0.7em; font-size: 0.875em; }
+
+/* ---------- another mod's list of the closest races, where the Desk is the one listing them ---------- */
+
+html.dd-closest-own #pcClosestRacesTip { display: none !important; }

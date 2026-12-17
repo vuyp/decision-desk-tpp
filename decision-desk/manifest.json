@@ -1,0 +1,17 @@
+{
+  "id": "decision-desk",
+  "name": "Decision Desk",
+  "description": "Watch votes come in county by county and compare seven desks’ calls. Adds race ratings, Shifts & Upsets, redistricting, leadership elections and running-mate choices. District maps need Better Election Maps.",
+  "author": "Decision Desk project",
+  "version": {
+    "major": 1,
+    "minor": 4,
+    "revision": 2,
+    "string": "v1.4.2"
+  },
+  "required_loader_version": {
+    "major": 0,
+    "minor": 1,
+    "revision": 2
+  }
+}

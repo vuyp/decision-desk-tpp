@@ -1,0 +1,25 @@
+/* Decision Desk – colours for the game's dark theme. Structure lives in decision-desk.css.
+
+   One neutral sheet, one ink in three strengths, two hairlines. Colour means something: blue, red and green
+   are the parties and nothing else; amber is for what needs watching (a figure being checked, a recount, a
+   call taken back). Every text colour is at least 4.5:1 on the sheet. */
+.dd-root {
+    --dd-ground: #151413;
+    --dd-ground-2: #1e1d1b;
+    --dd-ground-3: #292725;
+    --dd-ink: #f1eee7;
+    --dd-ink-2: #aaa59c;
+    --dd-ink-3: #86817a;
+    --dd-rule: rgba(241, 238, 231, 0.2);
+    --dd-rule-2: rgba(241, 238, 231, 0.1);
+    --dd-dem: #5ba4e6;
+    --dd-rep: #ec6a5c;
+    --dd-ind: #6dba8c;
+    --dd-dem-wash: rgba(91, 164, 230, 0.14);
+    --dd-rep-wash: rgba(236, 106, 92, 0.14);
+    --dd-on-party: #151413;
+    --dd-alert: #e3b341;
+    --dd-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    --dd-shadow-small: 0 6px 18px rgba(0, 0, 0, 0.45);
+    --dd-veil: rgba(8, 8, 7, 0.76);
+}

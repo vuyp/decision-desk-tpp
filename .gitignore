@@ -1,0 +1,12 @@
+/dist/
+__pycache__/
+*.py[cod]
+*.zip
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+.env
+.vscode/
+.idea/
+decision-desk/config.json
