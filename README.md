@@ -53,6 +53,8 @@ To uninstall, close the game and move the mod folder outside **modFiles**. To un
 
 ## Compatibility
 
+You can run Decision Desk with just Executive. If a campaign already uses other mods, leave those in place when you add Decision Desk.
+
 | Component | What you need |
 | --- | --- |
 | [The Political Process](https://store.steampowered.com/app/1184770/The_Political_Process/) | **v0.406 or v0.407**. On Linux use the Windows game through Steam Play (Proton). |
