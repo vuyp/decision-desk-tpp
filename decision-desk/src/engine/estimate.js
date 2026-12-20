@@ -285,34 +285,6 @@ const buildRead = ({ timeline, pair, direction, places, lean, known, prior, opti
         for(let m = 0; m < 4; m += 1) pull[m] = strength * (m === 3 ? belief[m] + lateSpread : belief[m]);
         lead[2][c] = projectPlace(counted, totals[c], release, place.shares, pull);
     };
-    /* The state from one set of projections, as the count alone has it: the places that have reported as
-       projected, the silent ones where their benchmarks put them, moved by however far the reporting ones
-       are running from theirs. (How much say this gets against the expectation is settled below.) */
-    const combine = values => {
-        let ahead = 0, said = 0;
-        for(let c = 0; c < size; c += 1) {
-            if(!(fraction[c] > 0) || !(totals[c] > 0)) continue;
-            const voice = weight[c] * fraction[c];
-            ahead += voice * (values[c] / totals[c] - base[c]);
-            said += voice;
-        }
-        const swing = said > 0 ? ahead / said : 0;
-        let sum = 0;
-        for(let c = 0; c < size; c += 1) {
-            if(!(totals[c] > 0)) continue;
-            const fallback = clamp(base[c] + swing, -1, 1);
-            if(!(fraction[c] > 0)) { sum += weight[c] * fallback; continue; }
-            /* What is counted is counted. For the rest, the place's own returns are believed the more, the
-               more of it is in; the remainder of the belief goes to what was expected of it. (Which precincts
-               happen to be in matters less here than in a single district: the counties' samples err
-               independently, and even out.) */
-            const trust = fraction[c] >= 1 ? 1 : fraction[c] / (fraction[c] + trustAt);
-            const rest = Math.max(0, totals[c] - votesIn[c]);
-            sum += weight[c] * (leadIn[c] + trust * (values[c] - leadIn[c]) + (1 - trust) * fallback * rest) / totals[c];
-        }
-        return sum;
-    };
-
     const trustAt = settings.countyTrust;
     const ownSigma = settings.ownSigma;
     const priorVar = settings.priorSigma * settings.priorSigma;
@@ -322,14 +294,62 @@ const buildRead = ({ timeline, pair, direction, places, lean, known, prior, opti
     for(let c = 0; c < size; c += 1) level += weight[c] * base[c];
     /* How far the returns show the gap between kinds of ballot in a place: nothing until a good part of its
        early or mail ballots AND of its Election Day ballots are in. */
-    const showsGap = c => {
-        const place = places[c];
-        const row = place.release[Math.min(step[c], place.release.length - 1)];
+    const showsGap = (place, row) => {
         const before = Math.max(0, place.shares[0]) + Math.max(0, place.shares[1]);
         const day = Math.max(0, place.shares[2]);
         if(before < 0.03 || day < 0.03) return 0;
         const beforeIn = (Math.max(0, place.shares[0]) * clamp(row[0], 0, 1) + Math.max(0, place.shares[1]) * clamp(row[1], 0, 1)) / before;
         return Math.min(clamp(beforeIn / 0.5, 0, 1), clamp(clamp(row[2], 0, 1) / 0.2, 0, 1));
+    };
+    /* A statewide timeline has an entry every time any county reports. Most of
+       the others still have the same release and the same next report. */
+    const next = new Float64Array(size);
+    const late = new Float64Array(size);
+    const gap = new Float64Array(size);
+    const moved = [];
+    const advance = (c, until) => {
+        const place = places[c], times = place.times;
+        let k = step[c];
+        while(k + 1 < times.length && times[k + 1] <= until) k += 1;
+        if(k !== step[c]) { step[c] = k; moved.push(c); }
+        next[c] = k + 1 < times.length ? times[k + 1] : Infinity;
+        const row = place.release[Math.min(k, place.release.length - 1)];
+        late[c] = totals[c] * Math.max(0, place.shares[3]) * clamp(row[3], 0, 1);
+        gap[c] = weight[c] * showsGap(place, row);
+    };
+    /* A county's weight in each projection, and its contribution to the
+       uncertainty, change only on its own reports or a new statewide read. */
+    const column = () => size > 1 ? new Float64Array(size) : null;
+    const voice = column(), alonePart = column(), ownPart = column(), localPart = column();
+    const aheadPart = column(), widePart = column(), latePart = column();
+    const firm = column(), wideFirm = column(), lateFirm = column(), doubtShare = column(), ballotsLeft = column();
+    const update = c => {
+        project(c);
+        if(size === 1) return;
+        const f = fraction[c], w = weight[c], total = totals[c];
+        const rest = w * (1 - f);
+        const partial = f > 0 && f < 1;
+        const part = partial ? rest * f / (f + trustAt) : 0;
+        const v = f > 0 && total > 0 ? w * f : 0;
+        const off = partial && total > 0 && wider > 1e-6 && shown < 1
+            ? v / (f + trustAt) * (lead[1][c] - lead[0][c]) / total / wider * settings.countyGap * (1 - 0.75 * shown) : 0;
+        voice[c] = v;
+        alonePart[c] = rest * rest;
+        ownPart[c] = part * part;
+        localPart[c] = off * off;
+        aheadPart[c] = v ? v * (lead[0][c] / total - base[c]) : 0;
+        widePart[c] = v ? v * (lead[1][c] / total - base[c]) : 0;
+        latePart[c] = v ? v * (lead[2][c] / total - base[c]) : 0;
+        if(!(f > 0) || !(total > 0)) return;
+        // Counted votes are fixed. Split the remainder between the
+        // county's own returns and its benchmark plus the state swing.
+        const trust = f >= 1 ? 1 : f / (f + trustAt);
+        const votes = leadIn[c];
+        firm[c] = votes + trust * (lead[0][c] - votes);
+        wideFirm[c] = votes + trust * (lead[1][c] - votes);
+        lateFirm[c] = votes + trust * (lead[2][c] - votes);
+        doubtShare[c] = 1 - trust;
+        ballotsLeft[c] = Math.max(0, total - votesIn[c]);
     };
     for(let i = 0; i < count; i += 1) {
         if(i >= doneIndex) {
@@ -341,22 +361,19 @@ const buildRead = ({ timeline, pair, direction, places, lean, known, prior, opti
         }
         const time = timeline.times[i];
         /* Where every place has got to. */
-        const moved = [];
+        const until = time + 1e-9;
+        moved.length = 0;
+        let lateIn = 0, showing = 0;
         for(let c = 0; c < size; c += 1) {
-            const times = places[c].times;
-            let k = step[c];
-            while(k + 1 < times.length && times[k + 1] <= time + 1e-9) k += 1;
-            if(k !== step[c]) { step[c] = k; moved.push(c); }
+            if(i === 0 || next[c] <= until) advance(c, until);
+            lateIn += late[c];
+            showing += gap[c];
         }
         /* What is believed about the kinds of ballot at this moment: a typical year, corrected by as much of
            tonight's pattern as the country's count has shown, and – for the last ballots – by as many of
            them as this state has counted. */
-        let lateIn = 0;
-        if(lateAll > 0) for(let c = 0; c < size; c += 1) { const row = places[c].release[Math.min(step[c], places[c].release.length - 1)]; lateIn += totals[c] * Math.max(0, places[c].shares[3]) * clamp(row[3], 0, 1); }
         const seen = clamp(Number(typeof known === "function" ? known(time) : 0) || 0, 0, 1);
         const lateSeen = lateAll > 0 ? clamp(lateIn / lateAll, 0, 1) : 1;
-        let showing = 0;
-        for(let c = 0; c < size; c += 1) showing += weight[c] * showsGap(c);
         const shownNow = size === 1 ? showing : clamp(showing / settings.gapShown, 0, 1);
         const stage = (Math.round(seen * 8) * 16 + Math.round(lateSeen * 6)) * 16 + Math.round(shownNow * 8);
         if(stage !== epoch) {
@@ -368,8 +385,8 @@ const buildRead = ({ timeline, pair, direction, places, lean, known, prior, opti
             belief = [typical[0] + told * (actual[0] - typical[0]), typical[1] + told * (actual[1] - typical[1]), typical[2] + told * (actual[2] - typical[2]), typical[3] + Math.max(a * 0.5, b) * (actual[3] - typical[3])];
             wider = Math.hypot(settings.gapDoubt * (1 - 0.9 * told), size === 1 ? settings.aloneDoubt : settings.stateDoubt) * (1 - 0.75 * shown);
             earlier = settings.earlyDoubt * (1 - 0.9 * told);
-            for(let c = 0; c < size; c += 1) project(c);
-        } else for(let k = 0; k < moved.length; k += 1) project(moved[k]);
+            for(let c = 0; c < size; c += 1) update(c);
+        } else for(let k = 0; k < moved.length; k += 1) update(moved[k]);
 
         if(timeline.suspect && timeline.suspect[i] && i > 0) {
             /* Figures that look wrong are not believed until they have been checked. */
@@ -395,31 +412,45 @@ const buildRead = ({ timeline, pair, direction, places, lean, known, prior, opti
             sigma[i] = Math.max(settings.floor, Math.sqrt(priorVar * doubt / (priorVar + doubt)));
             continue;
         }
-        const estimate = combine(lead[0]);
-        /* How sure? Three things are not known: what the vote still out will do as a whole (less and less
-           the more of the state has spoken), what each county and each group of counties will do on its own,
-           and how the kinds of ballot differ tonight. */
-        let in_ = 0, alone = 0, own = 0;
+        /* All three projections use the same county weights, turnout and trust.
+           Sum them together, in county order, so each desk sees exactly the same
+           numbers even in a close race. */
+        let in_ = 0, alone = 0, own = 0, local = 0;
+        let ahead = 0, wideAhead = 0, lateAhead = 0;
         for(let c = 0; c < size; c += 1) {
-            in_ += weight[c] * fraction[c];
-            const rest = weight[c] * (1 - fraction[c]);
-            alone += rest * rest;
-            if(fraction[c] > 0 && fraction[c] < 1) { const part = rest * fraction[c] / (fraction[c] + trustAt); own += part * part; }
+            in_ += voice[c];
+            ahead += aheadPart[c];
+            wideAhead += widePart[c];
+            lateAhead += latePart[c];
+            alone += alonePart[c];
+            own += ownPart[c];
+            local += localPart[c];
         }
-        const out = Math.max(0, 1 - in_);
         if(!(in_ > 0)) { margin[i] = clamp(level, -1, 1); sigma[i] = Math.max(settings.floor, settings.priorSigma); continue; }
-        const apart = combine(lead[1]) - estimate;
-        const later = (combine(lead[2]) - estimate) * (1 - lateSeen) * settings.lateWeight * Math.sqrt(1 + wider * wider);
-        /* Each county's own gap between kinds of ballot, where it is still unseen: independent from county to
-           county, so it matters while a few counties are most of the count. */
-        let local = 0;
-        if(wider > 1e-6 && shown < 1) {
-            for(let c = 0; c < size; c += 1) {
-                if(!(fraction[c] > 0) || fraction[c] >= 1 || !(totals[c] > 0)) continue;
-                const off = weight[c] * fraction[c] / (fraction[c] + trustAt) * (lead[1][c] - lead[0][c]) / totals[c] / wider * settings.countyGap * (1 - 0.75 * shown);
-                local += off * off;
+        const out = Math.max(0, 1 - in_);
+        /* A county that has yet to report starts at its benchmark plus the
+           swing elsewhere. As returns come in, give its own vote more say. */
+        const swing = ahead / in_, wideSwing = wideAhead / in_, lateSwing = lateAhead / in_;
+        let estimate = 0, wideEstimate = 0, lateEstimate = 0;
+        for(let c = 0; c < size; c += 1) {
+            const total = totals[c], w = weight[c];
+            if(!(total > 0)) continue;
+            const fallback = clamp(base[c] + swing, -1, 1);
+            const wideFallback = clamp(base[c] + wideSwing, -1, 1);
+            const lateFallback = clamp(base[c] + lateSwing, -1, 1);
+            if(!(fraction[c] > 0)) {
+                estimate += w * fallback;
+                wideEstimate += w * wideFallback;
+                lateEstimate += w * lateFallback;
+                continue;
             }
+            const doubt = doubtShare[c], rest = ballotsLeft[c];
+            estimate += w * (firm[c] + doubt * fallback * rest) / total;
+            wideEstimate += w * (wideFirm[c] + doubt * wideFallback * rest) / total;
+            lateEstimate += w * (lateFirm[c] + doubt * lateFallback * rest) / total;
         }
+        const apart = wideEstimate - estimate;
+        const later = (lateEstimate - estimate) * (1 - lateSeen) * settings.lateWeight * Math.sqrt(1 + wider * wider);
         /* How far out the count's own account of the race may be: the little it has to go on while few votes
            are in, what each county and each group of counties may do on its own, and how the kinds of ballot
            differ tonight. The estimate is that account and the expectation, each given its say by how far it

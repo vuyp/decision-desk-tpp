@@ -410,28 +410,38 @@ const ledger = {
        (or, for a save from before v1.2, as they are when it is first loaded).
          atlas   – the district maps (game/atlas.js)
          budget  – milliseconds to spend at a go
-       Only states whose map is on file and in step with the game are counted: nothing is ever drawn for
-       this (a state waiting for its first map, or for its turn in a redistricting, is left for later).
-       Returns how many races were left for the next go. */
-    keepCounts(env, store, atlas, budget) {
+         pass    – cursor owned by this run, never written to the save
+       Only states whose map is on file and in step with the game are counted. A state waiting
+       for a map will be visited again when the surveyor reports that the map is ready.
+       Returns the number of races left to check. */
+    keepCounts(env, store, atlas, budget, pass = {}) {
         if(!validStore(store) || !atlas || typeof atlas.planKey !== "function" || typeof atlas.settled !== "function") return 0;
-        const started = Date.now();
-        let left = 0;
-        SOURCES.forEach(source => {
-            const container = env.get(source.global);
-            if(!container || !Array.isArray(container.elections)) return;
-            container.elections.forEach(race => {
-                if(!race || !Array.isArray(race.cands) || !Array.isArray(race.counties) || !race.counties.length) return;
-                const stateId = upper(race.state);
-                if(!atlas.settled(stateId)) return;
-                const entry = ledger.entryForRace(store, source.office, race);
-                if(!entry) return;
-                if(Number.isFinite(budget) && Date.now() - started > budget) { left += 1; return; }
-                const lines = atlas.linesAt(stateId, entry.y);
-                if(lines) bydistrict.raceByDistrict(atlas, stateId, race, entry, lines);
+        const lists = SOURCES.map(source => env.get(source.global)?.elections);
+        if(pass.store !== store || lists.some((list, i) => list !== pass.lists[i] || list?.length !== pass.lengths[i])) {
+            pass.store = store;
+            pass.lists = lists;
+            pass.lengths = lists.map(list => list?.length);
+            pass.jobs = [];
+            pass.index = 0;
+            lists.forEach((list, i) => {
+                if(Array.isArray(list)) list.forEach((_, index) => pass.jobs.push({ list, index, office: SOURCES[i].office }));
             });
-        });
-        return left;
+        }
+        // Resume at the next race. On slower machines, rechecking even the
+        // finished races can use up the entire time allowance.
+        const started = Date.now(), first = pass.index;
+        while(pass.index < pass.jobs.length) {
+            if(pass.index > first && Number.isFinite(budget) && Date.now() - started >= budget) break;
+            const { list, index, office } = pass.jobs[pass.index++];
+            const race = list[index];
+            if(!race || !Array.isArray(race.cands) || !Array.isArray(race.counties) || !race.counties.length) continue;
+            const stateId = upper(race.state);
+            const entry = ledger.entryForRace(store, office, race);
+            if(!entry || !atlas.settled(stateId)) continue;
+            const lines = atlas.linesAt(stateId, entry.y);
+            if(lines) bydistrict.raceByDistrict(atlas, stateId, race, entry, lines);
+        }
+        return pass.jobs.length - pass.index;
     },
 
     /* Rows for the county view of the explorer: every county of every state that voted for `office` in `year`,

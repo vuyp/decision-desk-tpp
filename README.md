@@ -61,7 +61,7 @@ You can run Decision Desk with just Executive. If a campaign already uses other 
 | [Executive](https://github.com/Xoraurea/tpp-executive/releases/tag/b0.1.2-v0.31x-v0.40x) | **Required.** Use **b0.1.2** for TPP v0.40x or a newer compatible build. The v0.40x package includes the updated game page. |
 | [Juanma’s Better Election Maps, NBC News Edition](https://github.com/juanma-games/my-tpp-mods/releases/tag/v0.5.0) | **Recommended.** The district map views need county data. Tested with **v0.5.0** in `modFiles/better-maps`. The election count works without it. |
 | Ontari’s Baconator + AdvOp | Recommended alongside the map mod. Decision Desk supports Baconator **v1.0.x–v1.2.x**, including Congressional Crazies, Statewide Executive, Runoffs or Staggered Primaries, and Special Elections. Use the matching Framework. |
-| [Big Board](https://github.com/vuyp/big-board-tpp) | **Optional.** Adds a second election-night display. Use **v1.1.0** for the updated House archive and special elections. |
+| [Big Board](https://github.com/vuyp/big-board-tpp) | **Optional.** Use **v1.1.1 or newer** for smoother House results and to keep county estimates when you skip to the end. |
 | Redistricting Tool | Optional. **v1.0.0** is supported for importing maps. |
 
 ## Ratings and redistricting

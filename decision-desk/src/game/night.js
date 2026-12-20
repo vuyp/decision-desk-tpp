@@ -49,6 +49,7 @@ const { averagePolls } = require("../engine/polls.js");
 const deskList = require("../engine/desks.js");
 const { buildBenchmarks, sidesOf } = require("../engine/benchmarks.js");
 const baconator = require("../compat/baconator.js");
+const countyResults = require("../compat/county-results.js");
 const offices = require("../engine/offices.js");
 const { outlook, tippingPoint } = require("../engine/outlook.js");
 const { SETTLED } = require("../engine/closest.js");
@@ -985,14 +986,13 @@ class Night {
     /* Per-county picture at `time`: of one county-level race, or (race = null) of the state's count as a
        whole, where "votes" are the county's expected ballots. */
     countyRows(race, time, stateId) {
-        const adapter = require("../compat/county-results");
-        if(race?.outside) return adapter.reportedRows(race.source, race.groupKey, race.cands,
+        if(race?.outside) return countyResults.reportedRows(race.source, race.groupKey, race.cands,
             race.cands.map(c=>Number(c.currentVotes)||0), race.result?.counted>=1);
         const rows = this.scheduledRows(race, time, stateId);
         if(!race?.party || !rows.length || race.district != null || !race.timeline) return rows;
         const board = this.board(race, time);
         const hours = this.states.get(race.stateId)?.hours;
-        return adapter.primaryRows(race, board.reported, rows, board.done, {
+        return countyResults.primaryRows(race, board.reported, rows, board.done, {
             review: !!this.visibleTime && time !== this.visibleTime(),
             closed: row => !hours || time >= (hours.split && hours.late?.includes(row.name) ? hours.lastClose : hours.opens)
         });

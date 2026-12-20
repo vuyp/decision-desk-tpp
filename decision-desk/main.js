@@ -34,7 +34,7 @@
      config.json        defaults you can edit */
 
 {
-    const VERSION = "1.5.0";
+    const VERSION = "1.5.1";
     const TAG = "[Decision Desk]";
     const mod = {};
     let initialised = false;
@@ -110,12 +110,13 @@
            afresh for every page would move with them. (A few races at a time, so that nothing stalls.) */
         let atlasForCounts = null;
         let countsTimer = null;
-        const keepCounts = () => {
+        let mapsTimer = null;
+        const keepCounts = (pass = {}) => {
             if(countsTimer) { clearTimeout(countsTimer); countsTimer = null; }
             try {
                 const store = ledgerStore();
                 if(!store || !atlasForCounts || !atlasForCounts.ready()) return;
-                if(ledger.keepCounts(env, store, atlasForCounts, 12) > 0) countsTimer = setTimeout(keepCounts, 40);
+                if(ledger.keepCounts(env, store, atlasForCounts, 4, pass) > 0) countsTimer = setTimeout(() => keepCounts(pass), 40);
             } catch(error) {
                 console.error(TAG + " could not keep the elections' counts by district", error);
             }
@@ -143,7 +144,12 @@
                 console.error(TAG + " could not read earlier county results", error);
             }
         };
-        Executive.game.onGameLoad.registerListener(() => setTimeout(() => bootstrap(0), 500));
+        Executive.game.onGameLoad.registerListener(() => {
+            clearTimeout(countsTimer);
+            clearTimeout(mapsTimer);
+            countsTimer = mapsTimer = null;
+            setTimeout(() => bootstrap(0), 500);
+        });
 
         /* The explorer hides the current year while its results are still being revealed on screen
            (by the mod or, with realistic reporting off, by the game). */
@@ -189,7 +195,12 @@
         atlasForCounts = atlas;
         controller.on("data", () => keepCounts());
         /* (not in the middle of the surveyor's own work: a moment later) */
-        surveyor.on(event => { if((event === "mapped" || event === "redrawn" || event === "source") && !countsTimer) countsTimer = setTimeout(keepCounts, 800); });
+        surveyor.on(event => {
+            if(event !== "mapped" && event !== "redrawn" && event !== "source") return;
+            // A newly mapped state may already have had its turn in this pass.
+            clearTimeout(mapsTimer);
+            mapsTimer = setTimeout(() => { mapsTimer = null; keepCounts(); }, 800);
+        });
         /* When the game generates a House election, the states voting in it are voting on their current
            lines: from then on Better Election Maps' House pages get the current map for them (until then,
            after a redistricting, the results on show are still the old districts'). */
@@ -601,8 +612,10 @@
         mod.tickets = tickets;
         mod.ledger = ledgerStore;
         const recorded = new WeakSet();
+        mod.canRecordHouse = night => Boolean(night && controller.night() === night && !recorded.has(night)
+            && night.isComplete(env.time()) && ledgerStore()?.houseYears?.[night.year]);
         mod.recordHouse = (night, rows) => {
-            if(!night || controller.night() !== night || recorded.has(night) || !night.isComplete(env.time())) return;
+            if(!mod.canRecordHouse(night)) return;
             const kept = require("./src/game/house-book").capture(ledgerStore(), night, env.time(), rows);
             if(kept) recorded.add(night);
             return kept;

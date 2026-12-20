@@ -33,3 +33,4 @@ assert(entry.includes('const VERSION = "' + manifest.version.string.slice(1) + '
 console.log(manifest.version.string, 'default settings and version passed');
 
 require('./elections.cjs');
+require('./reporting.cjs');
