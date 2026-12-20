@@ -1032,6 +1032,20 @@ const createAtlas = ({ env, readCountyFile, readHouseFile, hasMapData, store, se
     /* What identifies one of a state's two maps: when it was drawn, how, how many districts, and where every
        line runs. A count of votes made on a map holds for as long as this stays the same, and is kept under
        it (analysis/bydistrict.js). Null for a map that is not on file – nothing is drawn to answer this. */
+    // A view of the saved geometry only. Reading a rating or an archive
+    // must never draw a plan, reapportion a district, or rewrite a save.
+    const savedLines = (stateId, year, upcoming = false) => {
+        const record = records()?.states?.[stateId];
+        if(!record?.plan || !Number.isFinite(year)) return null;
+        const from = sinceOf(record.plan);
+        const previous = !upcoming && year <= from;
+        const plan = previous ? record.prev : record.plan;
+        if(!plan?.assign || (previous && year <= sinceOf(plan, from))) return null;
+        const spec = plan.spec || record.spec;
+        if(!spec) return null;
+        return { plan, spec, key:record.key, previous };
+    };
+
     const planKey = (stateId, lines) => {
         const data_ = records();
         const record = data_ && data_.states[stateId];
@@ -1279,7 +1293,7 @@ const createAtlas = ({ env, readCountyFile, readHouseFile, hasMapData, store, se
         },
         /* County name → its place in the game's list for the state. */
         countyIndex: stateId => { const stats = env.state(stateId); return new Map(stats && Array.isArray(stats.counties) ? stats.counties.map((county, position) => [county.name, position]) : []); },
-        ensure, settled, view, previousView, partOutline, mixOf, countRace, houseSvg, linesAt, makeupOf, spanOf, planKey,
+        ensure, settled, view, previousView, partOutline, mixOf, countRace, houseSvg, linesAt, savedLines, makeupOf, spanOf, planKey,
         on: listener => { listeners.push(listener); },
 
         /* How far along is the first mapping of this save? { done, total } */

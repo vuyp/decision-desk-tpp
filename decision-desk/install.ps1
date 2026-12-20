@@ -142,12 +142,32 @@ function Get-Payload {
     return $files
 }
 
-function Test-Payload([string]$Folder, [switch]$Required) {
-    foreach ($relative in $files.Keys) {
-        $path = Join-Path $Folder $relative
+# Emit progress even in ordinary cmd.exe. QuickEdit and redirected output
+# can hide Write-Progress, so use the same counts as the installer log.
+function Write-CopyStatus([string]$Phase, [int]$Number, [int]$Count) {
+    $percent = [int][Math]::Floor(100 * $Number / $Count)
+    $line = '  {0,-28} {1,3}%   {2,4} / {3} files' -f $Phase,$percent,$Number,$Count
+    if ([Console]::IsOutputRedirected -or $Number -eq $Count) {
+        Write-Host ("`r" + $line)
+    } else {
+        Write-Host ("`r" + $line) -NoNewline
+    }
+}
+function Test-Payload([string]$Folder, [string]$Phase, [switch]$Required) {
+    $checked = 0
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    Write-CopyStatus $Phase 0 $files.Count
+    foreach ($relative in $fileNames) {
+        $path = [IO.Path]::Combine($Folder, $relative)
         if (![IO.File]::Exists($path) -or (Get-FileDigest $path) -ne $files[$relative]) {
+            Write-Host ''
             if ($Required) { throw "Missing or damaged file '$relative'. Extract a fresh download." }
             return $false
+        }
+        $checked++
+        if ($checked -eq $files.Count -or ($checked % $interval) -eq 0 -or $watch.ElapsedMilliseconds -ge 850) {
+            Write-CopyStatus $Phase $checked $files.Count
+            $watch.Restart()
         }
     }
     return $true
@@ -228,10 +248,15 @@ try {
             }
         }
     }
-    Write-Host "Checking $($files.Count) files for $name $version..."
-    [void](Test-Payload $source -Required)
+    $fileNames = @($files.Keys | Sort-Object)
+    $interval = [Math]::Max(1, [int][Math]::Ceiling($files.Count / 10))
+    Write-Host "$name $version - working automatically."
+    if (![Console]::IsOutputRedirected) {
+        Write-Host 'No input needed. If the console is in Select mode, press Esc to resume.'
+    }
+    [void](Test-Payload $source 'Checking download' -Required)
     if ($CheckOnly) { Write-Host "Ready to install in $target. No files changed."; exit 0 }
-    if ($update -and (Test-Payload $target) -and ($slug -ne 'decision-desk' -or [IO.File]::Exists("$target\config.json"))) {
+    if ($update -and (Test-Payload $target 'Checking existing install') -and ($slug -ne 'decision-desk' -or [IO.File]::Exists("$target\config.json"))) {
         Write-Host "$name $version is already up to date."
         Show-NextSteps
         exit 0
@@ -253,13 +278,22 @@ try {
     $next = Join-Path $work 'new'
     $backup = Join-Path $work $slug
     [void][IO.Directory]::CreateDirectory($next)
-    foreach ($relative in $files.Keys) {
-        $dst = Join-Path $next $relative
+    $copied = 0
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    Write-CopyStatus 'Copying' 0 $files.Count
+    foreach ($relative in $fileNames) {
+        $dst = [IO.Path]::Combine($next, $relative)
         [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dst))
-        [IO.File]::Copy((Join-Path $source $relative), $dst)
+        [IO.File]::Copy([IO.Path]::Combine($source, $relative), $dst)
+        $copied++
+        if ($copied -eq $files.Count -or ($copied % $interval) -eq 0 -or $timer.ElapsedMilliseconds -ge 850) {
+            Write-CopyStatus 'Copying' $copied $files.Count
+            $timer.Restart()
+        }
     }
     Copy-PreservedFiles
-    [void](Test-Payload $next -Required)
+    [void](Test-Payload $next 'Verifying installed files' -Required)
+    Write-Host '  Finishing installation...'
     if ($update) { [IO.Directory]::Move($target, $backup) }
     try {
         [IO.Directory]::Move($next, $target)
@@ -277,7 +311,7 @@ try {
     exit 0
 } catch {
     Write-Host ""
-    Write-Host $_.Exception.Message -ForegroundColor Red
+    Write-Host "Installation stopped. $($_.Exception.Message)" -ForegroundColor Red
     if ($_.Exception -is [UnauthorizedAccessException] -or $_.Exception.InnerException -is [UnauthorizedAccessException]) {
         Write-Host 'Close the game and check write access to the Steam library. Manual steps are in README.md.'
     }

@@ -31,3 +31,5 @@ assert.equal(sample.mapData, '');
 const entry = fs.readFileSync(path.join(folder, 'main.js'), 'utf8');
 assert(entry.includes('const VERSION = "' + manifest.version.string.slice(1) + '"'));
 console.log(manifest.version.string, 'default settings and version passed');
+
+require('./elections.cjs');

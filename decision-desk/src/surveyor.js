@@ -127,13 +127,23 @@ const surveyor = {
         const post = (name, hook) => { if(available.has(name)) Executive.functions.registerPostHook(name, hook); return available.has(name); };
         const stateOf = args => { const stats = args && args[0]; return stats && typeof stats === "object" && typeof stats.id === "string" ? stats.id.toUpperCase() : null; };
 
+        const seats = require("./game/incumbents.js").protection(env,settings);
+        let census = false;
         pre("calcNewDistricts", () => {
+            census = true;
+            seats.remember();
             if(!enabled()) return;
             busyUntil = Date.now() + 4000;
             const started = Date.now();
             atlas.beginRound();
             if(Date.now() - started > 1500) console.log(TAG + " mapped the remaining states before redistricting (" + (Date.now() - started) + " ms)");
         });
+        post("calcNewDistricts", () => { census=false; seats.complete(); });
+        // The game assigns incumbents during its own draw. Also cover
+        // later court redraws without depending on the optional SVG maps.
+        for(const fn of ["usHRedistrictLeg","usHRedistrictComm"]) {
+            pre(fn, args=>{ const id=stateOf(args);if(id&&!census)seats.remember(id); });
+        }
         const drawn = kind => args => {
             if(!enabled()) return;
             const stateId = stateOf(args);
@@ -147,6 +157,12 @@ const surveyor = {
         };
         post("usHRedistrictLeg", drawn("legislature"));
         post("usHRedistrictComm", drawn("commission"));
+        for(const fn of ["usHRedistrictLeg","usHRedistrictComm"]) {
+            post(fn, args=>{ const id=stateOf(args);if(id&&!census)seats.apply(id); });
+        }
+        atlas.on((event, detail) => {
+            if(!census && event==="plan" && detail?.how==="drawn")seats.apply(detail.stateId);
+        });
         /* Courts: whatever is redrawn while a challenge is being decided is the court's map. */
         ["calcGerryMandChall", "npcDistrictChall", "playDistrictChall"].forEach(name => {
             pre(name, () => { if(enabled()) atlas.courtSteps(true); });
@@ -189,6 +205,7 @@ const surveyor = {
             }, 0);
         });
         Executive.game.onGameLoad.registerListener(() => {
+            census=false;seats.reset();
             playerRound = null;
             try { atlas.reset(); } catch(error) { /* nothing cached then */ }
             schedule(2500);

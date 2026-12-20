@@ -18,7 +18,7 @@ For **TPP v0.406 and v0.407**. You need [**Executive b0.1.2 for v0.40x**](https:
 
 The installer checks your Steam libraries. If it asks for a folder, right-click the game in Steam and use **Manage → Browse local files**.
 
-**Coming from Discord?** If you already have **v1.4.2**, you have the Senate fix. To update from an older version, run the installer. It keeps your settings and `config.json`. The previous copy goes in `modFiles/TPP Backups/`. You can keep playing your current save.
+**Upgrading from Discord or an earlier GitHub release?** Run the installer. It keeps your settings and `config.json` and moves the old copy into `modFiles/TPP Backups/`. There’s no need to start a new save.
 
 <details>
 <summary><strong>Manual install, custom Steam library or removal</strong></summary>
@@ -61,16 +61,23 @@ You can run Decision Desk with just Executive. If a campaign already uses other 
 | [Executive](https://github.com/Xoraurea/tpp-executive/releases/tag/b0.1.2-v0.31x-v0.40x) | **Required.** Use **b0.1.2** for TPP v0.40x or a newer compatible build. The v0.40x package includes the updated game page. |
 | [Juanma’s Better Election Maps, NBC News Edition](https://github.com/juanma-games/my-tpp-mods/releases/tag/v0.5.0) | **Recommended.** The district map views need county data. Tested with **v0.5.0** in `modFiles/better-maps`. The election count works without it. |
 | Ontari’s Baconator + AdvOp | Recommended alongside the map mod. Decision Desk supports Baconator **v1.0.x–v1.2.x**, including Congressional Crazies, Statewide Executive, Runoffs or Staggered Primaries, and Special Elections. Use the matching Framework. |
-| [Big Board](https://github.com/vuyp/big-board-tpp) | **Optional.** Adds a second election-night display. Tested with **v1.0.0**. |
+| [Big Board](https://github.com/vuyp/big-board-tpp) | **Optional.** Adds a second election-night display. Use **v1.1.0** for the updated House archive and special elections. |
 | Redistricting Tool | Optional. **v1.0.0** is supported for importing maps. |
 
-## What changed in v1.4.2
+## Ratings and redistricting
 
-With Baconator’s Congressional Crazies installed, a 50–50 Senate could give the wrong party the Majority Leader and Majority Whip. The **4 December 2026** release fixes that whichever mod runs the elections. If a post falls vacant, the correct caucus elects someone on the next turn. The seating chart, profiles and office histories now agree, including after re-election.
+Open **Elections → Ratings → Map & moves**. Choose Cook, Crystal Ball or Inside Elections on the map. Click a state to see its House districts. Choose **All offices** above the change log for the whole cycle, or search for a particular seat. Old saves can only show the changes they kept.
+
+![The House map and the history of changes to race ratings during a fictional campaign](docs/ratings.png)
+
+To keep sitting members from being drawn together, turn on **Settings → Keep House incumbents apart** before the next redraw. It starts off. If a state loses a seat, at least two members will still have to share one district.
+
+If you use a modified Decision Desk from another mod pack, keep only one copy. Two editions with the same mod ID can’t run side by side.
 
 ## On election night
 
 - **Feed** shows new batches, lead changes, calls and corrections.
+- **Specials** appears when Baconator’s Special Elections is counting a race. Click a county for the candidate totals.
 - **State** breaks down the count. Check what’s still out and how a county compares with its benchmark.
 - **Desks** puts AP, DDHQ, Fox, NBC, ABC, CBS and CNN side by side. The game follows AP by default. You can switch in Settings.
 

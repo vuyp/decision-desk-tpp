@@ -216,10 +216,12 @@ done
 if ! command -v sha256sum >/dev/null 2>&1 && ! command -v shasum >/dev/null 2>&1; then
     fail 'Install coreutils or use the Lite archive for a manual installation.'
 fi
-say "Checking $name $release..."
+entries=$(wc -l < "$src/payload.sha256" | tr -d '[:space:]')
+say "$name $release - checking $entries files automatically..."
 assert_payload
 verify_payload "$src" || fail 'Missing or damaged files. Extract a fresh download.'
 if [ "$check" -eq 1 ]; then say "Ready to install in $target. No files changed."; exit 0; fi
+if [ "$update" -eq 1 ]; then say "Checking existing installation..."; fi
 if [ "$update" -eq 1 ] && verify_payload "$target" 2>/dev/null &&
     { [ "$slug" != decision-desk ] || [ -f "$target/config.json" ]; }; then
     say "$name $release is already up to date."
@@ -268,10 +270,12 @@ if [ "$slug" = big-board ] && [ -d "$target/portraits/custom" ]; then
     say 'Kept your custom portraits and framing files.'
 fi
 # Only indexed release files enter the game, even if the ZIP was opened in a clone.
+say "Copying $entries files..."
 cut -c 67- "$src/payload.sha256" > "$work/files"
 (cd "$src" && tar -cf - -T "$work/files") | (cd "$next" && tar -xf -) || fail 'Could not stage all files.'
 linked=$(find "$next" -type l -print -quit) || fail 'Cannot read staged files.'
 [ -z "$linked" ] || fail 'A link was present in the package. Extract a fresh release.'
+say "Verifying $entries copied files..."
 verify_payload "$next" || fail 'Staged copy failed verification. The current mod is unchanged.'
 if [ "$update" -eq 1 ]; then
     mv -- "$target" "$backup" || fail 'Close the game and check write access to modFiles.'

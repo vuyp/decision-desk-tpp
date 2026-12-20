@@ -24,8 +24,8 @@
          wait:  1 while a runoff of it is still to come (its seat is "." until then)
      } } }
 
-   Of the last few elections everything is kept; of the ones before, the last ratings and the results – the
-   raters' record, and what the Shifts & Upsets page quotes of a race.
+   Each retained cycle keeps its changes, public candidate names and results.
+   Older saves without ballot details still supply whatever they recorded.
 
    The game is reached only through `env`; the stores are handed in by the caller. */
 
@@ -39,11 +39,10 @@ const seatLookups = require("../analysis/seats.js");
 
 const OFFICES = raters.OFFICES;
 const POLLED = ["president", "usSenate", "governor"];
-/* Cycles kept in the save whole, the rating changes kept of each, and the cycles of which the last ratings
-   and the results are kept after that. */
+/* Keep the full change log for every retained cycle. Only temporary
+   modelling inputs expire early. */
 const KEEP_CYCLES = 4;
 const KEEP_FINALS = 24;
-const LOG_KEEP = 900;
 const NONE = 9;
 /* The week from which the game's lists of candidates are the coming election's (its primaries are in). */
 const LISTS_WEEK = 20;
@@ -116,9 +115,15 @@ const createForecast = given => {
         (Array.isArray(env.get("usHouseCands")) ? env.get("usHouseCands") : []).forEach((race, at) => {
             const first = (race || []).find(item => item && Array.isArray(item.candidate));
             if(!first) return;
-            /* (the list runs in the order of the seats; a candidate's own record says the same) */
-            const seat = Array.isArray(holders[at]) && upper(holders[at][127]) === upper(first.candidate[127]) ? holders[at] : first.candidate;
-            out.usHouse.set(upper(seat[127]) + "-" + Number(seat[154]), race.map(entryOf).filter(Boolean));
+            // Reapportionment changes the order of the ballot before it
+            // changes the sitting delegation. Their array indices need not
+            // correspond, even for two people from the same state.
+            const state = upper(first.candidate[127]);
+            const numbers = race.map(x => x?.candidate).filter(c => Array.isArray(c) && upper(c[127]) === state)
+                .map(c => Number(c[154])).filter(n => Number.isInteger(n) && n>0);
+            const number = numbers.length && numbers.every(n => n===numbers[0]) ? numbers[0] :
+                (upper(holders[at]?.[127])===state ? Number(holders[at]?.[154]) : numbers[0]);
+            if(number>0 && !out.usHouse.has(state+"-"+number))out.usHouse.set(state+"-"+number, race.map(entryOf).filter(Boolean));
         });
         const nominee = name => { const list = env.get(name); return Array.isArray(list) && list.length === 1 && Array.isArray(list[0]) ? { name: nameOf(list[0]), party: letter(list[0][0]), incumbent: false, id: list[0][111] } : null; };
         const dem = nominee("presidentDemCands"), rep = nominee("presidentRepCands");
@@ -329,6 +334,24 @@ const createForecast = given => {
                 if(!entry.b || typeof entry.b !== "object") entry.b = {};
                 /* (Seats that are no longer the ones rated – the lines were redrawn – are rated afresh.) */
                 const same = Array.isArray(entry.seats[office]) && entry.seats[office].length === keys.length && entry.seats[office].every((key, at) => key === keys[at]);
+                if(!same && entry.seats[office]) {
+                    // An index in an older log belongs to the old ordering.
+                    for(const row of entry.log) if(row[2] === officeIndex) {
+                        const id = row[6] || entry.seats[office][row[3]];
+                        row[3] = place.has(id) ? place.get(id) : -1;
+                        if(row[3] === -1 && id) row[6] = id;
+                    }
+                }
+                if(cycle === year && week >= LISTS_WEEK && office !== "president") {
+                    // Keep only public names, IDs and flags, never character arrays.
+                    // Past races must not pick up a later incumbent from the roster.
+                    if(!entry.ballot) entry.ballot = {};
+                    const pack = c => c && [c.id, c.name, c.party, +!!c.incumbent, +!!c.independent];
+                    if(ground.seats[office].some(s => s.cands?.length)) {
+                        entry.ballot[office] = Object.fromEntries(ground.seats[office].map(s =>
+                            [s.key, [pack(s.holder), s.cands?.map(pack) || null, +!!s.open]]));
+                    }
+                }
                 if(!same) { entry.seats[office] = keys; raters.RATERS.forEach(rater => { if(entry.r[rater.id]) delete entry.r[rater.id][office]; if(entry.b[rater.id]) delete entry.b[rater.id][office]; }); }
                 raters.RATERS.forEach((rater, raterIndex) => {
                     if(!entry.r[rater.id]) entry.r[rater.id] = {};
@@ -351,7 +374,6 @@ const createForecast = given => {
                     });
                 });
             });
-            if(entry.log.length > LOG_KEEP) entry.log = entry.log.slice(-LOG_KEEP);
             entry.at = stamp;
         });
         prune(store, year);
@@ -394,8 +416,7 @@ const createForecast = given => {
             /* (nothing is kept of an election so far ahead that it is no longer rated – a save loaded at an
                earlier date – nor of one never held) */
             if(!entry || cycle > year + 1 || kept >= KEEP_FINALS || (kept >= KEEP_CYCLES && !entry.res)) { delete store.cycles[cycle]; return; }
-            /* (of the older ones: the last ratings and the results, not how they were come by) */
-            if(kept >= KEEP_CYCLES) { if(!Array.isArray(entry.log) || entry.log.length) entry.log = []; delete entry.b; }
+            if(kept >= KEEP_CYCLES) delete entry.b;
             kept += 1;
         });
     };
@@ -443,7 +464,9 @@ const createForecast = given => {
             const moved = new Map();
             (entry.log || []).forEach(row => { if(row[2] === officeIndex) moved.set(row[1] + "|" + row[3], { from: row[4], stamp: row[0] }); });
             const seats = keys.map((key, at) => {
-                const seat = live.get(key) || null;
+                const prior = held && entry.ballot?.[office]?.[key];
+                const unpack = c => c && { id: c[0], name: c[1], party: c[2], incumbent: !!c[3], independent: !!c[4] };
+                const seat = live.get(key) || (prior ? { holder: unpack(prior[0]), cands: prior[1]?.map(unpack), open: !!prior[2] } : null);
                 const ratings = {}, moves = {};
                 raters.RATERS.forEach((rater, raterIndex) => {
                     const list = entry.r[rater.id] && entry.r[rater.id][office];
@@ -464,7 +487,7 @@ const createForecast = given => {
             });
             offices[office] = { seats, tallies, scores };
         });
-        const logged = (entry.log || []).map(row => ({ stamp: row[0], rater: raters.RATERS[row[1]].id, office: OFFICES[row[2]], key: (entry.seats[OFFICES[row[2]]] || [])[row[3]], from: row[4] === NONE ? null : row[4], to: row[5] }))
+        const logged = (entry.log || []).map(row => ({ stamp: row[0], rater: raters.RATERS[row[1]].id, office: OFFICES[row[2]], key: row[6] || (entry.seats[OFFICES[row[2]]] || [])[row[3]], from: row[4] === NONE ? null : row[4], to: row[5] }))
             .filter(item => item.key);
         return { cycle, held, at: entry.at, offices, log: logged };
     };

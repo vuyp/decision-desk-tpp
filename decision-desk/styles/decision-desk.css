@@ -631,3 +631,62 @@ html.dd-night-covers-page body:has(> #electNightDiv):has(> #better-maps-tooltip)
 /* ---------- another mod's list of the closest races, where the Desk is the one listing them ---------- */
 
 html.dd-closest-own #pcClosestRacesTip { display: none !important; }
+
+/* Ratings and change log */
+.dd-rating-page { --dd-rating-toss:color-mix(in srgb,var(--dd-ink-3) 40%,var(--dd-ground)); }
+.dd-rating-page .dd-modal-controls { gap:.7em 1.15em; align-items:end; }
+.dd-rating-page .dd-control.dd-find { min-width:10em; }
+.dd-rating-page .dd-modal-window { width:min(97vw,120em); }
+.dd-rating-page .dd-modal-body { padding-top:1em; }
+.dd-field { display:flex; gap:.28em 1.08em; align-items:baseline; flex-wrap:wrap; }
+.dd-field .dd-mark, .dd-candidate-line .dd-mark { margin-right:.35em; }
+.dd-seat-note { display:inline-block; vertical-align:middle; font-size:.85em; font-weight:600; line-height:1.45; white-space:nowrap;
+    background:var(--dd-ground-2); color:var(--dd-ink-2); border:1px solid var(--dd-rule); padding:0 .46em; margin-right:.35em; }
+.dd-candidate-line .dd-seat-note { margin:0 0 0 .4em; background:transparent; }
+.dd-rating-page .dd-ratings th:nth-child(n+3),.dd-rating-page .dd-ratings td:nth-child(n+3) { width:8em; }
+.dd-ratings-lower { display:grid; grid-template-columns:minmax(31em,.94fr) minmax(0,1.06fr); gap:2.2em; margin-top:1.15em;
+    padding-top:.85em; border-top:1px solid var(--dd-ink); }
+.dd-map-heading,.dd-log-tools,.dd-log-nav { display:flex; gap:.75em; justify-content:space-between; align-items:center; flex-wrap:wrap; }
+.dd-map-heading { min-height:2.65em; margin-bottom:.7em; font-size:.94em; }
+.dd-map-heading strong { font-family:var(--dd-serif); font-weight:700; font-size:1.3em; }
+.dd-log,.dd-ratings-map { min-width:0; }
+.dd-log-tools { gap:.4em; }
+.dd-move-list { overflow:auto; max-height:min(42vh,30em); border-block:1px solid var(--dd-rule); }
+.dd-move-list .dd-moves { width:100%; }
+.dd-move-list .dd-moves td { padding:.43em .52em; }
+.dd-move-list .dd-moves td:last-child { text-align:right; }
+.dd-log-nav { justify-content:flex-end; margin-top:.6em; font-size:.9em; color:var(--dd-ink-2); }
+.dd-log-nav .dd-link { margin-right:auto; }
+.dd-rating-usa,.dd-rate-canvas { width:100%; height:100%; display:block; }
+.dd-rate-canvas { height:min(39vh,29em); }
+.dd-rated-area { cursor:pointer; stroke:var(--dd-ground); stroke-width:.45; }
+.dd-rated-area:hover,.dd-rated-area:focus-visible,.dd-rated-area.dd-map-picked { stroke:var(--dd-ink); stroke-width:2.3; outline:none; }
+.dd-rate-outline { stroke:var(--dd-ink-3); stroke-width:.59; pointer-events:none; }
+.dd-rate-muted { opacity:.85; }
+.dd-seat-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(5em,1fr)); padding:.65em; gap:.4em; max-height:100%; overflow:auto; }
+.dd-map-key { display:flex; justify-content:center; font-size:clamp(11px,.81em,16px); gap:2px; padding-top:.7em; flex-wrap:wrap; }
+.dd-map-key span { padding:.26em .6em; white-space:nowrap; }
+.dd-map-reading { min-height:1.5em; color:var(--dd-ink-2); padding-top:.52em; font-size:.94em; text-align:center; }
+@container dd-page (max-width:77em) {
+    .dd-ratings-lower { gap:1.1em; }
+    .dd-move-list .dd-moves { font-size:.82em; }
+    .dd-log-tools { font-size:.9em; }
+}
+@container dd-page (max-width:62em) {
+    .dd-ratings-lower { grid-template-columns:minmax(0,1fr); }
+    .dd-ratings-map { grid-row:1; }
+    .dd-rating-page .dd-ratings { font-size:.84em; }
+    .dd-map-key span { padding-inline:.32em; }
+}
+
+/* Special elections use the calendar's public count. */
+.dd-special-selector { max-width:100%; width:100%; margin-bottom:1.1em; }
+.dd-special-place { display:flex; align-items:baseline; justify-content:space-between; gap:.6em; margin:.12em 0; }
+.dd-special-place strong { font:700 1.3em/1.15 var(--dd-serif); }
+.dd-special-place span { flex:none; }
+.dd-special-back { margin-bottom:.75em; }
+.dd-special .dd-table { margin-top:.55em; }
+.dd-special-counties td { cursor:pointer; }
+.dd-special-counties tr:hover { background:var(--dd-ground-2); }
+.dd-special-counties button.dd-link { text-align:left; }
+.dd-panel .dd-tabs:has([data-view="special"]:not([style*="display: none"])) { gap:.65em; }

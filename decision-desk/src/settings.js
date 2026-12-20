@@ -85,6 +85,8 @@ const BUILT_IN = {
        states' maps before a midterm, with the other party answering (src/game/redraws.js). Needs Realistic
        redistricting. */
     midDecade: true,
+    // Avoid preventable House pairings on a redraw. Never move the player.
+    separateIncumbents: false,
     /* Leaders of Congress and of the state's legislature chosen the way their caucuses choose them
        (src/game/leaders.js); running mates chosen the way nominees choose them (src/game/tickets.js).
        Off = the game's own picks. */
@@ -97,7 +99,7 @@ const BUILT_IN = {
 };
 
 /* Options the Settings tab may change (everything else is config.json only). */
-const ADJUSTABLE = ["realisticReporting", "realisticCalls", "recounts", "reportingErrors", "partisanSkew", "showTicker", "openDeskOnStart", "districtMaps", "realisticRedistricting", "toolMaps", "ratings", "midDecade", "leadership", "runningMates", "closestRaces", "followDesk", "otherDesks"];
+const ADJUSTABLE = ["realisticReporting", "realisticCalls", "recounts", "reportingErrors", "partisanSkew", "showTicker", "openDeskOnStart", "districtMaps", "realisticRedistricting", "toolMaps", "ratings", "midDecade", "separateIncumbents", "leadership", "runningMates", "closestRaces", "followDesk", "otherDesks"];
 
 let fileConfig = {};
 let stored = {};

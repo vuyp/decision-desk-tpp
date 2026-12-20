@@ -34,7 +34,7 @@
      config.json        defaults you can edit */
 
 {
-    const VERSION = "1.4.2";
+    const VERSION = "1.5.0";
     const TAG = "[Decision Desk]";
     const mod = {};
     let initialised = false;
@@ -201,7 +201,14 @@
                 const counts = new Map();
                 races.forEach(race => { const stateId = String((race && race.state) || "").toUpperCase(); if(stateId) counts.set(stateId, (counts.get(stateId) || 0) + 1); });
                 /* (A special election for one seat is not the state voting on its new map.) */
-                counts.forEach((count, stateId) => { if(count >= Math.max(1, Math.ceil(atlas.seats(stateId) / 2))) atlas.markVoted(stateId, pending.year); });
+                counts.forEach((count, stateId) => {
+                    if(count < Math.max(1, Math.ceil(atlas.seats(stateId) / 2))) return;
+                    atlas.markVoted(stateId, pending.year);
+                    if(races.some(r => r?.state === stateId && Array.isArray(r.cands) && !r.bmRecord)) {
+                        const names = (env.state(stateId)?.counties || []).map(c => c.name);
+                        require("./src/game/house-book").snapshot(ledgerStore(), districtStore()?.states, stateId, pending.year, names);
+                    }
+                });
             } catch(error) {
                 console.error(TAG + " could not note which states have voted on their new lines", error);
             }
@@ -384,7 +391,7 @@
             }
         };
         const forecast = forecasting.createForecast({ env, ledger, ledgerStore, store: ratingsStore, log: (message, error) => console.warn(TAG + " " + message, error || "") });
-        ratingsUi.install({ forecast: () => forecast });
+        ratingsUi.install({ forecast: () => forecast, atlas: () => atlas });
         /* (the upsets page quotes the raters' last word on a race) */
         shiftsUi.install({ ledgerStore, ratingOf: (year, office, key) => (settings.get("ratings") === false ? null : forecast.ratingOf(year, office, key)) });
         /* (… and go with their races into an election night: the Desk shows them, and the feed says when a
@@ -568,6 +575,7 @@
             rateWeek();
         }, 0));
         Executive.game.onGameLoad.registerListener(() => {
+            tickets.reset();
             forecast.reset();
             setTimeout(rateWeek, 2500);
             /* (a question of another game's is gone with it) */
@@ -592,7 +600,15 @@
         mod.leaders = leaders;
         mod.tickets = tickets;
         mod.ledger = ledgerStore;
+        const recorded = new WeakSet();
+        mod.recordHouse = (night, rows) => {
+            if(!night || controller.night() !== night || recorded.has(night) || !night.isComplete(env.time())) return;
+            const kept = require("./src/game/house-book").capture(ledgerStore(), night, env.time(), rows);
+            if(kept) recorded.add(night);
+            return kept;
+        };
         mod.atlas = atlas;
+        mod.mapdata = mapdata;
         mod.surveyor = surveyor;
         globalThis.DecisionDesk = mod;
         console.log(TAG + " v" + VERSION + " ready");

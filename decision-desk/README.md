@@ -34,7 +34,7 @@ are made of, and the leadership and running-mate options change who holds those 
 | [Executive](https://github.com/Xoraurea/tpp-executive/releases/tag/b0.1.2-v0.31x-v0.40x) | **Required.** Use **b0.1.2** for TPP v0.40x or a newer compatible build. The v0.40x package includes the updated game page. |
 | [Juanma’s Better Election Maps, NBC News Edition](https://github.com/juanma-games/my-tpp-mods/releases/tag/v0.5.0) | **Recommended.** The district map views need county data. Tested with **v0.5.0** in `modFiles/better-maps`. The election count works without it. |
 | Ontari’s Baconator + AdvOp | Recommended alongside the map mod. Decision Desk supports Baconator **v1.0.x–v1.2.x**, including Congressional Crazies, Statewide Executive, Runoffs or Staggered Primaries, and Special Elections. Use the matching Framework. |
-| [Big Board](https://github.com/vuyp/big-board-tpp) | **Optional.** Adds a second election-night display. Tested with **v1.0.0**. |
+| [Big Board](https://github.com/vuyp/big-board-tpp) | **Optional.** Adds a second election-night display. Use **v1.1.0** for the updated House archive and special elections. |
 | Redistricting Tool | Optional. **v1.0.0** is supported for importing maps. |
 
 ## Install or update
@@ -64,6 +64,7 @@ A strip at the top of the election-night screen shows the clock and the latest h
 | View | |
 | --- | --- |
 | Feed | Calls, poll closings, lead changes, corrections. |
+| Specials | Available for supported Baconator specials. Choose a race, then a county for its candidate totals. |
 | State | The state or race you have open: count, desks' calls, estimate, county benchmarks, vote by type, what is still uncounted. |
 | Races | Every race on the open tab, with a search field. |
 | Desks | Each desk's tally, and the races they split on. |
@@ -98,23 +99,21 @@ district) and narrowed to a state or a party.
 any statewide race counted by district, on today's lines or the old ones. On election night the same maps
 are on Better Election Maps' House pages and behind a "Districts" button on its state maps.
 
-**Ratings** shows every November race as Cook, the Crystal Ball and Inside Elections rate it this week.
-First ratings come early in the year before the election, moves in batches (Cook every few weeks, Inside
-Elections every other week, the Crystal Ball a few a week), a last word in the final week: the Crystal
-Ball's without Toss-ups. A rating goes by the seat, by both candidates' records, by the game's polls, by
-the kind of year (a midterm goes against the President's party, an open White House more so), and by what
-the polled races say of the year, of which the raters take on only part where a race has no polls of its
-own. A sitting member running again in the same seat is not rated an underdog before late September; an
-open seat is rated from scratch. A race only one party contests is Solid for it. After the election the
-page shows what each got right. The search field
-finds any race, competitive or not. On election night the Desk shows a race's ratings, and the feed says
-when a result goes against them.
+**Ratings** shows the assessments of Cook, Sabato’s Crystal Ball and Inside Elections. **Inc.** marks a candidate seeking re-election. **Open seat** means the sitting member is absent from the ballot. **Your race** follows the contest you enter, including when you leave the House to run for governor.
+
+Choose **Map & moves** to see the map and change log. Pick a rating service above the map. In the House, click a state for its districts, then a seat to find it in the table. If no district plan is available, stripes show the mix of ratings in that state. Each stripe stands for one seat. The state view then lists the districts by number.
+
+The log covers the full cycle. Use **All offices** to combine the races or narrow it to one rater. Click the sort order to start at the other end. Older versions kept only the most recent changes. Any entries already discarded are unavailable.
+
+The first ratings appear in the year before the vote. Cook publishes in batches, Inside Elections usually every other week, and the Crystal Ball a few seats at a time. After the election, Ratings scores each service against the result.
 
 ## Redistricting
 
 The game decides when a state redistricts and whether its legislature, a commission or a court does it.
 With **Realistic redistricting** on, Decision Desk draws the lines, and each district gets the make-up of
 the places it is made of.
+
+**Keep House incumbents apart** is off by default. Turn it on in **Desk → Settings** before a redraw. When several sitting members land in one district, the mod fills the other districts first. It favours the members’ former constituencies, keeps the player in place and never moves anyone across state lines. A state losing seats still has to pair some members. The option leaves voting patterns, district populations and map boundaries alone.
 
 **Who holds the pen.** A legislature draws its own map only if one party has both chambers with the share
 of votes the state asks for, and no governor of the other party vetoes it (two thirds override a veto).
@@ -190,7 +189,7 @@ With **Realistic running mates** on, a nominee chooses from the game's own list 
 balance, where the game takes whoever stands closest to the nominee's views. The game's news, the running
 mate's record and the Elections page all name that choice. Your own ticket is yours, and a sitting
 President keeps the Vice-President. With Baconator's Statewide Executive installed, the setting chooses
-whose running mates stand.
+whose running mates stand. When Decision Desk chooses a running mate, the nominee’s history records the party and election year once.
 
 ## Settings
 
@@ -209,6 +208,7 @@ In the Desk's Settings view. Night settings apply from the next election night.
 | Realistic redistricting (off: the game's own numbers) | on |
 | Use the Redistricting Tool's maps | off |
 | Mid-decade redistricting | on |
+| Keep House incumbents apart | off |
 | Race ratings | on |
 | Realistic leadership elections | on |
 | Realistic running mates | on |
@@ -235,6 +235,7 @@ by default: **Leadership elections** (Congressional Crazies), **Running mates** 
 | `estimate`, `polls` | The estimate of a race and the polling average: see `src/engine/estimate.js` and `polls.js`. |
 | `districtMaps`, `realisticRedistricting`, `toolMaps` | The three district settings. |
 | `midDecade`, `ratings`, `leadership`, `runningMates`, `closestRaces` | The five switches above. |
+| `separateIncumbents` | Set to `true` to minimise House incumbent pairings at the next redraw. |
 | `districtLists` | `true`: keep the game's county lists in step with the map. |
 | `districtEffort` | 2 searches twice as long at a redistricting. |
 | `mapData` | The folder with the county maps, if not Better Election Maps' `data`. |
@@ -244,9 +245,7 @@ by default: **Leadership elections** (Congressional Crazies), **Running mates** 
 - **Better Election Maps** (NBC NEWS Edition v0.5.0). District maps are drawn on its county maps and shown
   on its House pages and state maps. None of its files is changed.
 - **Baconator's Mod** v1.0.x to v1.2.x. Primary weeks, runoffs and the statewide offices are reported and
-  called. Special elections are that mod's: a night of them alone is left to it, and a Senate special held
-  with a general election is listed from the game's board and joins the tally once the game shows its
-  winner. Where both mods elect leaders, pick running mates or list the closest races, a setting chooses.
+  called. The Special Elections calendar counts its own races. **Specials** follows those returns, including on nights with only specials. A Senate special joins the tally when the game shows a winner. Where both mods elect leaders, pick running mates or list the closest races, a setting chooses.
   On the legislature and city tabs the closest races are always that mod's list.
 - **Redistricting Tool** v1.0.0. See above. Its files are never changed.
 - The mod hooks game functions and replaces none. It can be added to a save or removed from one at any
@@ -269,7 +268,7 @@ by default: **Leadership elections** (Congressional Crazies), **Running mates** 
   back to the last redistricting before that.
 - Ratings cover President, Senate, Governor and U.S. House.
 - District lines inside a large county are modelled, not real.
-- One earlier map is kept per state.
+- The Districts tool compares the current and previous maps. From v1.5, the ledger can also keep the election-year geography for up to 24 House elections. With Big Board v1.1, it can retain completed local vote estimates for the campaign archive.
 - Maps drawn by hand in the game's redistricting dialog are untested.
 
 ## Troubleshooting
@@ -312,6 +311,16 @@ in `engine/closest.js`.
 You are welcome to share and modify this mod.
 
 ## Changes
+
+**1.5.0**
+
+- Added county and candidate results for supported special elections, including a Senate special on the regular ballot.
+- Added the map and complete rating history for retained cycles. The race list marks incumbents and open seats. The player’s badge follows their candidacy.
+- Added an option to minimise House incumbent pairings. Fixed missing and duplicate vice-presidential nomination entries.
+- Matched primary county returns to compatible Better Election Maps data. New House archive records preserve the map and completed local estimates.
+- The installer shows file counts, progress and a clear completion prompt.
+
+The Ratings map uses state outlines and county control points derived from [US Atlas](https://github.com/topojson/us-atlas) under [its included license](src/ui/US-Atlas-license.txt). Campaign district boundaries come from the campaign.
 
 **1.4.2 — Senate leadership fix, 4 December 2026**
 

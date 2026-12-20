@@ -13,7 +13,8 @@ SOURCE = ROOT / SLUG
 DIST = ROOT / "dist"
 INDEX = "payload.sha256"
 INSTALLERS = ("Install " + NAME + ".bat", "install.ps1", "install.sh")
-ROOTS = {"manifest.json", "main.js", "README.md", "config.example.json"}
+ROOTS = {"manifest.json", "main.js", "README.md", "config.example.json",
+         "src/ui/rating-map.json", "src/ui/US-Atlas-license.txt"}
 # Only shipped files are eligible, even when the copied folder has local settings.
 ALLOWED = re.compile(r"src/(?:[^/]+/)*[^/]+\.js|styles/[^/]+\.css")
 SAFE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*")

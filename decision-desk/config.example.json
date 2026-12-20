@@ -27,6 +27,7 @@
     "primaryHours": true,
     "ratings": true,
     "midDecade": true,
+    "separateIncumbents": false,
     "leadership": true,
     "runningMates": true,
     "closestRaces": true

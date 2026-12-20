@@ -94,11 +94,40 @@ const createTickets = given => {
     };
 
     /* The record line of this year's running mate: taken from somebody, given to somebody. */
-    const lineAt = (character, party, year) => (Array.isArray(character[people.F.history]) ? character[people.F.history].findIndex(job => job && job.title === LINE[party] && Number(job.start) === year) : -1);
-    const takeLine = (character, party, year) => { const at = lineAt(character, party, year); if(at !== -1) character[people.F.history].splice(at, 1); };
-    const giveLine = (character, party, year) => {
-        if(!Array.isArray(character[people.F.history])) character[people.F.history] = [];
-        if(lineAt(character, party, year) === -1) character[people.F.history].unshift({ title: LINE[party], start: year, end: year });
+    // The live ticket, the shortlist and the roster can hold different
+    // copies of one person. Match their stable ID, never a surname.
+    const historyOf = (person, party, year, elected) => {
+        if(!people.isPerson(person)) return;
+        const field = people.F.history;
+        if(!Array.isArray(person[field])) {
+            if(!elected || person[field] != null && person[field] !== "none") return;
+            person[field] = [];
+        }
+        const jobs = person[field];
+        let found = false;
+        for(let i = 0; i < jobs.length; ) {
+            const job = jobs[i];
+            if(!job || job.title !== LINE[party] || Number(job.start) !== year) { i++; continue; }
+            if(!elected || found) { jobs.splice(i, 1); continue; }
+            job.end = year;
+            found = true;
+            i++;
+        }
+        if(elected && !found) jobs.unshift({ title: LINE[party], start: year, end: year });
+    };
+    const syncHistory = (person, party, year, elected) => {
+        const id = people.idOf(person);
+        if(id == null || id === "" || guarded().has(id)) return;
+        const copies = new Set([person]);
+        for(const key of [VARS[party].mate, VARS[party].pool, "allGovernors", "usHouse",
+                "usSenate1Array", "usSenate2Array", "usSenate3Array", "allLtGovernors",
+                "allAttorneyGenerals", "cabinetArray", "retiredPoliticians"]) {
+            const list = env.get(key);
+            if(!Array.isArray(list)) continue;
+            if(key === VARS[party].mate) copies.add(list);
+            else for(const c of list) if(people.isPerson(c) && people.idOf(c) === id) copies.add(c);
+        }
+        for(const copy of copies) if(people.idOf(copy) === id) historyOf(copy, party, year, elected);
     };
 
     /* Once the turn is through: is the nominee's choice still the ticket? Put back if not; then told. */
@@ -112,10 +141,11 @@ const createTickets = given => {
                 if(people.isPerson(now) && guarded().has(people.idOf(now))) return;
                 if(!people.isPerson(now) || people.idOf(now) !== people.idOf(made.mate)) {
                     if(!env.put(VARS[party].mate, made.mate)) return;
-                    if(people.isPerson(now)) takeLine(now, party, made.year);
-                    giveLine(made.mate, party, made.year);
+                    if(people.isPerson(now)) syncHistory(now, party, made.year, false);
                     if(typeof given.log === "function") given.log("the " + (party === "D" ? "Democratic" : "Republican") + " ticket was given another running mate after the nominee had chosen: " + people.nameOf(made.mate) + " is back on it");
                 }
+                // This also runs when the game accepted the recommendation as-is.
+                syncHistory(made.mate, party, made.year, true);
                 if(typeof given.notify === "function") given.notify({ party, nominee: people.nameOf(made.nominee), mate: people.nameOf(made.mate), state: made.prospect.state, office: OFFICE_WORDS[made.prospect.office] || "" });
             } catch(error) {
                 console.error(TAG + " could not settle the running mate", error);
@@ -164,7 +194,12 @@ const createTickets = given => {
         }
     };
 
-    return { install, choose, settle };
+    const reset = () => {
+        release();
+        turning = false;
+        for(const party of Object.keys(chosen)) delete chosen[party];
+    };
+    return { install, choose, settle, reset };
 };
 
 module.exports = { createTickets, VARS, LINE, VIEWS };

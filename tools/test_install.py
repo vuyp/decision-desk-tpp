@@ -129,7 +129,16 @@ def check(root, use_shell):
     require(not mods.exists(), "Preflight modified the game folder")
     print("PASS  Wrong game, missing/old/inactive Executive, check-only with a second Steam library")
     write(source / "unrelated.txt", "do not install")
-    run(*detect, message="Installed ")
+    output = run(*detect, message="Installed ")
+    for phase in ["Checking download", "Copying", "Verifying installed files"] if not use_shell else ["checking", "Copying", "Verifying"]:
+        require(phase in output, "Missing installer feedback for " + phase)
+    if not use_shell:
+        require("100%" in output and "Press Enter to close" not in output, "Unattended progress")
+        launched = subprocess.run(args, cwd=source, input=b"\r\n", stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  env={**options, "TPP_GAME_DIR": path(game)}, timeout=120)
+        require(launched.returncode == 0 and b"Press Enter to close" in launched.stdout and b"up to date" in launched.stdout,
+                "Double-click mode has no visible completion prompt")
+        print("PASS  Windows double-click mode prompts only after completing the check")
     assert_payload()
     if SLUG == "decision-desk":
         require(sha(target / "config.json") == sha(source / "config.example.json"), "Wrong defaults")

@@ -42,6 +42,7 @@ const { chanceOf } = require("../engine/estimate.js");
 const raters = require("../engine/raters.js");
 const { h, clear, fmt, icon } = require("./dom.js");
 const find = require("./find.js");
+const specialResults = require("./special.js");
 const { setClockBase } = require("../engine/feed.js");
 
 const PREFS_KEY = "decisionDesk.ui.v1";
@@ -1216,6 +1217,7 @@ const renderSettings = () => {
         toggle("realisticRedistricting", "Realistic redistricting", "Off: the game's own numbers."),
         optIn("toolMaps", "Use the Redistricting Tool's maps", "Not recommended: this mod then draws no districts."),
         toggle("midDecade", "Mid-decade redistricting", "Needs Realistic redistricting."),
+        optIn("separateIncumbents", "Keep House incumbents apart", "After a redraw. A state losing seats may still have to pair members."),
         toggle("ratings", "Race ratings"),
         crazies.present() ? choice("leadership", "Leadership elections", "Baconator") : toggle("leadership", "Realistic leadership elections", "Off: the game's own."),
         baconator.picksRunningMates() ? choice("runningMates", "Running mates", "Baconator") : toggle("runningMates", "Realistic running mates", "Off: the game's own."),
@@ -1239,7 +1241,7 @@ const IDLE_TEXT = {
     special: ["Special election night", "Counted by the Special Elections mod."]
 };
 /* While a tab of the Special Elections mod is on show, the page is that mod's race, not one of the night's. */
-const SPECIAL_TAB_NOTE = "Special election: counted by the Special Elections mod.";
+const SPECIAL_TAB_NOTE = "See Specials for county returns.";
 const specialTab = () => { try { return baconator.specialNight().tab; } catch(error) { return null; } };
 const idleText = () => {
     const reason = (ui.idle && ui.idle.reason) || "none";
@@ -1354,15 +1356,49 @@ function render(force) {
     try { document.documentElement.classList.toggle("dd-closest-own", listsHere()); } catch(error) { /* the other mod's list stays */ }
     setClockBase(ui.night ? ui.night.clockBase : 0);
     const time = env.time();
-    const key = signature(time);
+    const activeTab = specialTab();
+    const activeId = activeTab ? activeTab.office + "-" + activeTab.stage : "";
+    const key = signature(time) + "|" + activeId;
+    if(activeId !== ui.specialTab) {
+        if(activeId) {
+            if(ui.view !== "special") ui.previousTab = ui.view;
+            ui.view = "special";
+        } else if(ui.night && ui.view === "special") ui.view = ui.previousTab || "state";
+        ui.specialTab = activeId;
+        ui.specialSelection = {};
+        ui.body.scrollTop = 0;
+    }
     if(!force && key === ui.lastSignature) return;
     ui.lastSignature = key;
+    const dedicated = ui.idle?.reason === "special" || !ui.night && !!activeId;
+    const specials = ui.tabs.querySelector('[data-view="special"]');
+    const canShow = dedicated || !!activeId || !!ui.night && ["usSenate","usHouse"].some(type=>
+        ui.night.outsideOf(type).some(r=>!r.bound));
+    if(specials) specials.style.display = canShow ? "" : "none";
+    if(!canShow && ui.view==="special")ui.view=ui.night?"state":"settings";
     renderTicker(time);
+    if(dedicated){
+        const text=ui.ticker.querySelector(".dd-ticker-text");
+        if(text)text.textContent="Special election";
+    }
     ui.panel.classList.toggle("dd-hidden", !ui.open);
     if(!ui.open) return;
+    if(canShow && ui.view === "special") {
+        ui.clock.textContent = clockText(time)+" ET";
+        ui.sub.textContent = "Special election";
+        markTab("special");
+        const scroll = ui.body.scrollTop;
+        const current = specialResults.collect(env,ui.night,!!activeId);
+        ui.specialSelection.state=env.activeMap();
+        const next = specialResults.render(current,ui.specialSelection,()=>{ui.body.scrollTop=0;render(true)});
+        clear(ui.body).appendChild(next);
+        ui.body.scrollTop=scroll;
+        shield(ui.body);
+        return;
+    }
     if(!ui.night) {
         ui.clock.textContent = "";
-        ui.sub.textContent = "Not reporting tonight";
+        ui.sub.textContent = dedicated ? "Special election" : "Not reporting tonight";
         markTab("settings");
         const top = ui.body.scrollTop;
         clear(ui.body);
@@ -1573,10 +1609,13 @@ const mount = night => {
     ui.idle = night ? null : (controller.idle() || { reason: "none", detail: "" });
     ui.host = host;
     const prefs = loadPrefs();
-    ui.view = !night ? "settings" : VIEWS.some(([key]) => key === prefs.view) && prefs.view !== "settings" ? prefs.view : "feed";
+    ui.specialTab="";
+    ui.specialSelection={};
+    ui.previousTab=null;
+    ui.view = !night ? (ui.idle?.reason==="special"?"special":"settings") : VIEWS.some(([key]) => key === prefs.view) && prefs.view !== "settings" ? prefs.view : "feed";
     ui.position = prefs.position && Number.isFinite(prefs.position.x) && Number.isFinite(prefs.position.y) ? prefs.position : null;
     ui.hintSeen = prefs.hintSeen === true;
-    ui.open = Boolean(night) && settings.get("openDeskOnStart") === true;
+    ui.open = Boolean(night || ui.idle?.reason==="special") && settings.get("openDeskOnStart") === true;
     ui.showAllCounties = false;
     ui.showAllBench = false;
     ui.showAllOpen = false;
@@ -1585,7 +1624,15 @@ const mount = night => {
     ui.ticker = h("button", { class: "dd-ticker dd-root", title: "Decision Desk (D)", onclick: () => { env.playClick(); setOpen(!ui.open); } });
     ui.clock = h("div", { class: "dd-head-clock" });
     ui.sub = h("div", { class: "dd-head-sub" });
-    ui.tabs = h("div", { class: "dd-tabs", role: "tablist" }, VIEWS.filter(([key]) => night || key === "settings").map(([key, label]) => h("button", { class: "dd-tab", role: "tab", dataset: { view: key }, onclick: () => { env.playClick(); if(ui.night) { ui.view = key; savePrefs(); } render(true); } }, label)),
+    const pages=VIEWS.slice();
+    pages.splice(1,0,["special","Specials"]);
+    ui.tabs = h("div", { class: "dd-tabs", role: "tablist" }, pages.filter(([key]) => night || key === "settings" || key==="special").map(([key, label]) => h("button", { class: "dd-tab", role: "tab", dataset: { view: key }, onclick: () => {
+        env.playClick();
+        ui.view=key;
+        ui.body.scrollTop=0;
+        if(ui.night && key!=="special") savePrefs();
+        render(true);
+    } }, label)),
         ui.hooks.openShifts ? h("button", { class: "dd-tab dd-tab-link dd-link", onclick: () => { env.playClick(); ui.hooks.openShifts(); } }, "Shifts & upsets") : null,
         h("span", { class: "dd-tab-ind" }));
     ui.body = h("div", { class: "dd-body", role: "tabpanel" });

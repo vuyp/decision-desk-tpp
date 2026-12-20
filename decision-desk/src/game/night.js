@@ -397,6 +397,26 @@ class Night {
             entity.sched.indx = index;
             entity.sched.nextFreq = entity.times[Math.min(index + 1, entity.times.length - 1)];
         }
+        // Some primary tabs only update candidate counters while that tab
+        // is visible. Keep the public statewide counters on the same clock
+        // when a different office or Big Board is on screen. Final votes,
+        // primary winners and delegate allocations are never changed here.
+        for(const type of ["president","usSenate","governor"]) {
+            for(const race of this.racesByType.get(type) || []) {
+                if(!race.party || !race.countySources || race.extra || race.outside || !race.members?.length) continue;
+                const group = race.source?.[race.groupKey];
+                if(!group || group.cands?.length !== race.members.length) continue;
+                const reported = this.board(race,time).reported;
+                if(!reported || reported.length !== race.members.length) continue;
+                let sum = 0;
+                for(let j = 0; j < reported.length; j++) {
+                    const votes = Math.max(0, Math.round(reported[j]));
+                    if(race.members[j].currentVotes !== votes) race.members[j].currentVotes = votes;
+                    sum += votes;
+                }
+                if(group.totalCurrVotes !== sum) group.totalCurrVotes = sum;
+            }
+        }
         this.lastTime = time;
     }
 
@@ -965,6 +985,20 @@ class Night {
     /* Per-county picture at `time`: of one county-level race, or (race = null) of the state's count as a
        whole, where "votes" are the county's expected ballots. */
     countyRows(race, time, stateId) {
+        const adapter = require("../compat/county-results");
+        if(race?.outside) return adapter.reportedRows(race.source, race.groupKey, race.cands,
+            race.cands.map(c=>Number(c.currentVotes)||0), race.result?.counted>=1);
+        const rows = this.scheduledRows(race, time, stateId);
+        if(!race?.party || !rows.length || race.district != null || !race.timeline) return rows;
+        const board = this.board(race, time);
+        const hours = this.states.get(race.stateId)?.hours;
+        return adapter.primaryRows(race, board.reported, rows, board.done, {
+            review: !!this.visibleTime && time !== this.visibleTime(),
+            closed: row => !hours || time >= (hours.split && hours.late?.includes(row.name) ? hours.lastClose : hours.opens)
+        });
+    }
+
+    scheduledRows(race, time, stateId) {
         const state = this.states.get(race ? race.stateId : String(stateId || "").toUpperCase());
         if(!state || (race && !race.countySources)) return [];
         const moment = this.moment(time);
@@ -1010,6 +1044,7 @@ const buildNight = (env, options) => {
     const buildStarted = Date.now();
     const timing = { plan: 0, settle: 0, feed: 0, all: 0 };          // milliseconds: the states' plans, the desks' calls, the commentary
     const night = new Night();
+    night.visibleTime = () => Number(env.get("electNightTime")) || 0;
     night.seed = options.seed >>> 0;
     night.maxTime = Number(env.get("electNightMaxTime")) || 1200;
     night.liveTypes = options.liveTypes.slice();

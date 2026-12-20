@@ -19,11 +19,11 @@ const { h, clear, icon } = require("./dom.js");
 const find = require("./find.js");
 
 const OFFICE_LABELS = { president: "President", usSenate: "Senate", governor: "Governors", usHouse: "House" };
-const MOVES_SHOWN = 14;
+const { ratingsMap } = require("./ratings-map");
 /* How many weeks a move stays marked in the table. */
 const FRESH_WEEKS = 4;
 
-const view = { root: null, hooks: {}, finder: null, draw: null, state: { cycle: null, office: null, all: false } };
+const view = { root: null, hooks: {}, finder: null, draw: null, chart:null, state: { cycle:null, office:null, all:false, changes:false, scope:"office", service:"all", rater:"cook", oldest:false, focus:null } };
 
 const sideClass = side => "dd-side-" + (side === "D" ? "d" : side === "R" ? "r" : "o");
 const rateClass = code => (code === null || code === undefined ? "" : code === 0 ? "dd-rate-0" : "dd-rate-" + (code > 0 ? "d" : "r") + Math.abs(code));
@@ -85,32 +85,118 @@ const card = (title, value, note, extra) => h("div", { class: "dd-card" },
     extra || null,
     note ? h("div", { class: "dd-card-note" }, note) : null);
 
-const isYours = seat => {
-    const own = typeof env.playerId === "function" ? env.playerId() : null;
-    if(own === null || own === undefined) return false;
-    return Boolean((seat.holder && seat.holder.id === own) || (seat.cands || []).some(cand => cand.id === own));
+const keyOf = value => value == null ? "" : String(value);
+function filing(office, cycle, held) {
+    const own = keyOf(env.playerId());
+    if(!own || held || office === "president") return () => false;
+    const player = env.get("player");
+    const active = cycle === env.year() ? player?.[130] : null;
+    const declared = typeof active === "string" && !["", "none"].includes(active) ? active : null;
+    return seat => {
+        // A current member may be retiring, running for a different office,
+        // or have lost a primary. Prefer the actual ballot in all three cases.
+        if(["usHouse","usSenate","governor","president"].includes(declared) && declared!==office)return false;
+        if(seat.cands?.length) return seat.cands.some(c => keyOf(c.id) === own);
+        if(declared !== office || env.playerStateId() !== seat.stateId) return false;
+        return office !== "usHouse" || env.playerDistrict() === seat.district;
+    };
+}
+function describeSeat(seat, office, own) {
+    const holder = seat.holder;
+    if(office === "president") return {status:"", field:[]};
+    const left = holder && keyOf(holder.id) === own && env.get("player")?.[130];
+    const vacating = left && left !== "none" && left !== office;
+    const field = (seat.cands || []).map(c => ({...c, incumbent:c.incumbent ||
+        !!(holder && keyOf(c.id) && keyOf(holder.id) === keyOf(c.id))}));
+    let status="";
+    if(field.length) {
+        if(!field.some(c=>c.incumbent)) status="Open seat";
+    } else if(seat.open || vacating) status="Open seat";
+    return {status, field};
+}
+
+const whoCell = (office, seat, own) => {
+    if(office === "president") {
+        const votes = weightOf(office, seat);
+        return h("td", { class:"dd-dim" }, votes ? votes+" electoral votes" : "");
+    }
+    const {status,field} = describeSeat(seat,office,own);
+    const badge = label => h("span",{class:"dd-seat-note"},label);
+    const person = (cand, current) => h("span",{class:"dd-candidate-line"},
+        h("span",{class:"dd-mark "+sideClass(cand.independent?"O":cand.party)}),
+        h(cand.incumbent?"strong":"span",null,cand.name),
+        cand.incumbent ? badge("Inc.") : current ? badge("Holds seat") : null);
+    if(!field.length) return h("td",null,status ? badge(status) : null,
+        seat.holder && !status ? person(seat.holder,true) : seat.holder ? h("span",{class:"dd-dim"},seat.holder.name) : null);
+    const order=c=>c.independent?2:c.party==="D"?0:c.party==="R"?1:2;
+    const people=field.slice().sort((a,b)=>order(a)-order(b) || +b.incumbent-+a.incumbent);
+    const important=c=>c.incumbent || (own && keyOf(c.id)===own);
+    const shown=people.filter((c,i)=>i<2 || important(c));
+    return h("td",{title:people.map(c=>c.name+(c.incumbent?" (incumbent)":"")).join(" · ")},
+        h("div",{class:"dd-field"},status ? badge(status) : null,
+            shown.map(c=>person(c,false)),
+            field.length===1 ? h("span",{class:"dd-dim"},"Unopposed") : null,
+            field.length>shown.length ? h("span",{class:"dd-dim"},"+"+(field.length-shown.length)) : null));
 };
 
-/* Who is in a race, in a few words: the candidates once the game lists them, before that whoever holds the seat. */
-const whoCell = (office, seat) => {
-    if(office === "president") { const votes = weightOf(office, seat); return h("td", { class: "dd-dim" }, votes ? votes + " electoral votes" : ""); }
-    const named = (seat.cands || []).filter(cand => cand.party === "D" || cand.party === "R");
-    if(named.length) {
-        /* Each side's own: its incumbent, else its nominee, else the independent who stands for it. Where only
-           one side stands, its first two – or the one nobody opposes. */
-        const first = party => { const own = named.filter(cand => cand.party === party); return own.find(cand => cand.incumbent) || own.find(cand => !cand.independent) || own[0] || null; };
-        const pair = [first("D"), first("R")].filter(Boolean);
-        if(pair.length === 1) { const rest = named.filter(cand => cand !== pair[0]); const second = rest.find(cand => !cand.independent) || rest[0]; if(second) pair.push(second); }
-        return h("td", null, pair.map((cand, at) => [at ? h("span", { class: "dd-dim" }, " · ") : null, h("span", { class: "dd-mark " + sideClass(cand.independent ? "O" : cand.party) }), cand.incumbent ? h("strong", null, cand.name) : cand.name]),
-            pair.length === 1 ? h("span", { class: "dd-dim" }, " unopposed") : null);
+function movesPanel({found, office, keep, state, onRace}) {
+    const controls=h("div",{class:"dd-log-tools"});
+    const head=h("div",{class:"dd-map-heading"},h("strong",null,"Rating changes"),controls);
+    const list=h("div",{class:"dd-move-list"});
+    const footer=h("div",{class:"dd-log-nav"});
+    const host=h("div",{class:"dd-log"},head,list,footer);
+    const index=new Map();
+    for(const [key, group] of Object.entries(found.offices)) {
+        for(const seat of group.seats) index.set(key+"|"+seat.key,seat);
     }
-    if(!seat.holder) return h("td", { class: "dd-dim" }, seat.won ? "" : "Open");
-    return h("td", null, h("span", { class: "dd-mark " + sideClass(seat.holder.party) }), seat.open ? h("span", { class: "dd-dim" }, "Open") : seat.holder.name);
-};
+    let start=0;
+    const batch=24;
+    const select=(title,choices,value,action)=>{
+        const box=h("select",{class:"dd-select","aria-label":title,onchange:e=>{start=0;action(e.target.value);draw()}},
+            choices.map(([id,name])=>h("option",{value:id,selected:value===id},name)));
+        controls.appendChild(box);
+    };
+    select("Change history",[["office",OFFICE_LABELS[office]],["all","All offices"]],state.scope,x=>state.scope=x);
+    select("Rating service",[["all","All raters"],...raters.RATERS.map(r=>[r.id,r.short])],state.service,x=>state.service=x);
+    const sort=h("button",{class:"dd-link",onclick:()=>{state.oldest=!state.oldest;start=0;draw()}});
+    const jump=(value,word,disabled)=>h("button",{class:"dd-btn",disabled,onclick:()=>{start=value;draw()}},word);
+    function draw() {
+        const moves=found.log.filter(item=>{
+            if(state.scope!=="all" && item.office!==office || state.service!=="all" && item.rater!==state.service)return false;
+            const seat=index.get(item.office+"|"+item.key);
+            return keep(seat || {key:item.key, stateId:item.key.split("-")[0]});
+        });
+        if(!state.oldest)moves.reverse();
+        if(start>=moves.length)start=0;
+        clear(list);
+        clear(footer);
+        host.dataset.changes=String(moves.length);
+        if(!moves.length){list.appendChild(h("p",{class:"dd-empty"},"No rating changes."));return}
+        const rows=moves.slice(start,start+batch).map(item=>{
+            const rater=raters.raterOf(item.rater);
+            const seat=index.get(item.office+"|"+item.key);
+            const note=item.office==="usHouse"?item.key:item.key+" "+(item.office==="governor"?"Gov":OFFICE_LABELS[item.office]);
+            return h("tr",{dataset:{move:item.key}},
+                h("td",{class:"dd-dim"},weekText(item.stamp)),
+                h("td",null,rater.short),
+                h("td",null,seat?h("button",{class:"dd-link",onclick:()=>onRace(item.key,item.office)},note):note),
+                h("td",null,chip(rater,item.from),h("span",{class:"dd-moves-to","aria-label":"to"},"→"),chip(rater,item.to)));
+        });
+        list.appendChild(h("table",{class:"dd-table dd-moves"},h("tbody",null,rows)));
+        list.scrollTop=0;
+        sort.textContent=state.oldest?"Oldest first":"Newest first";
+        footer.append(sort,h("span",null,(start+1)+"–"+(start+rows.length)+" of "+moves.length.toLocaleString()));
+        if(moves.length>batch) footer.append(jump(start-batch,"Previous",!start),
+            jump(start+batch,"Next",start+batch>=moves.length));
+    }
+    return {host, draw:()=>{start=0;draw()}};
+}
 
 function render() {
     if(!view.root) return;
     const refocus = view.finder.hold();
+    view.chart?.stop();
+    view.chart=null;
     view.draw = null;
     const forecast = view.hooks.forecast ? view.hooks.forecast() : null;
     const body = view.root.querySelector(".dd-modal-body");
@@ -127,7 +213,9 @@ function render() {
     }
     const found = forecast.view(state.cycle);
     const offices = found ? raters.OFFICES.filter(office => found.offices[office] && found.offices[office].seats.some(seat => raters.RATERS.some(rater => seat.ratings[rater.id] !== null))) : [];
-    const pick = (key, value) => { state[key] = value; if(key !== "all") state.all = false; render(); };
+    const pick = (key,value) => {
+        state[key]=value;state.all=false;state.focus=null;state.scope="office";view.finder.reset();render();
+    };
     controls.appendChild(h("div", { class: "dd-control" }, h("label", null, "Election"),
         h("select", { class: "dd-select", onchange: event => pick("cycle", Number(event.target.value)) }, cycles.map(cycle => h("option", { value: String(cycle), selected: cycle === state.cycle ? true : null }, String(cycle))))));
     if(!offices.length) { body.appendChild(h("div", { class: "dd-empty" }, h("p", null, h("strong", null, "No ratings yet.")))); return; }
@@ -136,11 +224,17 @@ function render() {
     controls.appendChild(h("div", { class: "dd-control" }, h("label", null, "Office"), segmented(offices.map(key => [key, OFFICE_LABELS[key]]), office, value => pick("office", value))));
     const data = found.offices[office];
     const rated = raters.RATERS.filter(rater => data.seats.some(seat => seat.ratings[rater.id] !== null));
+    const isYours=filing(office,state.cycle,found.held);
+    const own=found.held || state.cycle!==env.year() ? "" : keyOf(env.playerId());
     const competitive = seat => isYours(seat) || rated.some(rater => seat.ratings[rater.id] !== null && Math.abs(seat.ratings[rater.id]) < 4)
         || (found.held && rated.some(rater => seat.ratings[rater.id] !== null && seat.ratings[rater.id] !== 0 && raters.sideOf(seat.ratings[rater.id]) !== seat.won && (seat.won === "D" || seat.won === "R")));
     const some = data.seats.filter(competitive);
     const everything = state.all || some.length === data.seats.length;
-    if(some.length < data.seats.length) controls.appendChild(h("div", { class: "dd-control" }, h("label", null, "Show"),
+    controls.appendChild(h("div",{class:"dd-control"},h("label",null,"View"),
+        segmented([["races","Races"],["activity","Map & moves"]],state.changes?"activity":"races",v=>{
+            state.changes=v==="activity";state.focus=null;body.scrollTop=0;render();
+        })));
+    if(!state.changes && some.length < data.seats.length) controls.appendChild(h("div", { class: "dd-control" }, h("label", null, "Show"),
         segmented([["some", "Competitive"], ["all", "All"]], state.all ? "all" : "some", value => { state.all = value === "all"; render(); })));
     /* Looking for a race: among all of them, whatever is shown otherwise. */
     const finder = view.finder;
@@ -148,7 +242,7 @@ function render() {
     finder.controls({ states: statesOn, party: false }).forEach(node => controls.appendChild(node));
     const items = new Map();
     const keep = seat => {
-        if(!items.has(seat)) items.set(seat, { text: [seat.key, stateName(seat.stateId)].concat((seat.cands || []).map(cand => cand.name), seat.holder ? [seat.holder.name] : []), stateId: seat.stateId });
+        if(!items.has(seat)) items.set(seat, { text: [seat.key, stateName(seat.stateId), describeSeat(seat,office,own).status].concat((seat.cands || []).map(cand => cand.name), seat.holder ? [seat.holder.name] : []), stateId: seat.stateId });
         return finder.test(items.get(seat));
     };
 
@@ -191,14 +285,14 @@ function render() {
         return h("div", null, h("table", { class: "dd-table dd-table-big dd-ratings" },
             h("thead", null, h("tr", null,
                 h("th", null, office === "usHouse" ? "District" : "State"),
-                h("th", null, office === "president" || found.held ? "" : rows.some(seat => seat.cands && seat.cands.length) ? "Candidates" : "Incumbent"),
+                h("th", null, office === "president" ? "Electoral votes" : rows.some(seat => seat.cands?.length) ? "Candidates" : found.held ? "" : "Incumbent"),
                 leans ? h("th", { class: "dd-num", title: "The seat alone, in an average year" }, "Lean") : null,
                 rated.map(rater => h("th", null, rater.short)),
                 polled ? h("th", { class: "dd-num" }, "Polls") : null,
                 found.held ? h("th", null, "Won") : null)),
-            h("tbody", null, rows.map(seat => h("tr", { class: isYours(seat) ? "dd-row-you" : "" },
+            h("tbody", null, rows.map(seat => h("tr", { dataset:{race:seat.key}, class: isYours(seat) || state.focus===seat.key ? "dd-row-you" : "" },
                 h("td", null, h("strong", null, seatLabel(office, seat)), isYours(seat) ? h("span", { class: "dd-badge dd-badge-you" }, "you") : null),
-                whoCell(office, seat),
+                whoCell(office, seat, own),
                 leans ? h("td", { class: "dd-num " + (Number.isFinite(seat.lean) ? sided(seat.lean) : "dd-dim") }, Number.isFinite(seat.lean) ? marginText(seat.lean) : "") : null,
                 rated.map(rater => {
                     const code = seat.ratings[rater.id];
@@ -211,29 +305,49 @@ function render() {
                 found.held ? h("td", null, seat.won === "D" || seat.won === "R" ? [h("span", { class: "dd-mark " + sideClass(seat.won) }), seat.won] : "") : null)))),
             rows.length < data.seats.length ? h("p", { class: "dd-note" }, rows.length + " of " + data.seats.length + " " + (office === "president" ? "states" : "seats") + ".") : null);
     };
-    view.draw = () => { clear(holder).appendChild(table()); };
+    const chooseRace=(key,newOffice=office)=>{
+        const seat=found.offices[newOffice]?.seats.find(s=>s.key===key);
+        if(!seat)return;
+        state.office=newOffice;
+        state.changes=false;
+        state.all=true;
+        state.focus=key;
+        finder.reset();
+        if(newOffice==="usHouse")finder.state.stateId=seat.stateId;
+        render();
+        const hit=Array.from(body.querySelectorAll("tr[data-race]")).find(row=>row.dataset.race===key);
+        hit?.scrollIntoView({block:"center"});
+    };
+    const onState=(id,key)=>{
+        finder.state.stateId=id||"all";
+        state.focus=key||null;
+        state.all=true;
+        render();
+    };
+    const history=movesPanel({found,office,keep,state,onRace:chooseRace});
+    const provider=rated.find(r=>r.id===state.rater)||rated[0];
+    const chart=ratingsMap({atlas:view.hooks.atlas?.(),env,cycle:state.cycle,held:found.held,office,
+        focus:finder.state.stateId==="all"?null:finder.state.stateId, onRace:chooseRace,onState,
+        rater:provider,rated,seats:data.seats,onRater:id=>{state.rater=id;render()}});
+    view.chart=chart;
+    const lower=h("div",{class:"dd-ratings-lower"},history.host,chart.box);
+    body.appendChild(lower);
+    view.draw=()=>{
+        const pool=state.changes || everything || find.plain(finder.state.text)?data.seats:some;
+        const rows=finder.active()?pool.filter(keep):pool;
+        clear(holder);
+        if(!state.changes)holder.appendChild(table());
+        chart.update(rows,state.focus);
+        history.draw();
+    };
     view.draw();
-
-    /* ---- the latest moves ---- */
-    const moves = found.log.filter(item => item.office === office).slice(-MOVES_SHOWN).reverse();
-    if(moves.length) {
-        const byKey = new Map(data.seats.map(seat => [seat.key, seat]));
-        body.appendChild(h("div", { class: "dd-section-title" }, "Latest moves"));
-        body.appendChild(h("table", { class: "dd-table dd-moves" }, h("tbody", null, moves.map(item => {
-            const rater = raters.raterOf(item.rater);
-            return h("tr", null,
-                h("td", { class: "dd-dim" }, weekText(item.stamp)),
-                h("td", null, rater.short),
-                h("td", null, h("strong", null, byKey.has(item.key) ? seatLabel(office, byKey.get(item.key)) : item.key)),
-                h("td", null, chip(rater, item.from), h("span", { class: "dd-dim dd-moves-to" }, "to"), chip(rater, item.to)));
-        }))));
-    }
     refocus();
 }
 
 const close = () => {
     if(!view.root) return;
     document.removeEventListener("keydown", onKey, true);
+    view.chart?.stop();view.chart=null;view.draw=null;
     view.root.remove();
     view.root = null;
 };
@@ -251,9 +365,9 @@ const open = options => {
     const settings = options || {};
     if(Number.isFinite(settings.cycle)) view.state.cycle = settings.cycle;
     if(settings.office) view.state.office = settings.office;
-    view.state.all = false;
+    Object.assign(view.state,{all:false,changes:false,scope:"office",service:"all",oldest:false,focus:null,rater:"cook"});
     view.finder = find.create({ onText: () => { if(view.draw) view.draw(); }, onPick: () => render(), click: () => env.playClick() });
-    view.root = h("div", { class: "dd-modal dd-root", onmousedown: event => { if(event.target === view.root) close(); } },
+    view.root = h("div", { class: "dd-modal dd-root dd-rating-page", onmousedown: event => { if(event.target === view.root) close(); } },
         h("div", { class: "dd-modal-window" },
             h("div", { class: "dd-modal-head" },
                 h("div", null, h("div", { class: "dd-modal-title" }, "Ratings")),
