@@ -10,7 +10,7 @@ An early lead in Pennsylvania means something different when you know which coun
 
 ## Install or update
 
-For **TPP v0.406 and v0.407**. You need [**Executive b0.1.2 for v0.40x**](https://github.com/Xoraurea/tpp-executive/releases/tag/b0.1.2-v0.31x-v0.40x) or a newer compatible build. If the main menu already says **Running Executive**, check the version there. [Executive setup instructions](https://github.com/Xoraurea/tpp-executive#setting-up-executive)
+Tested with **TPP v0.409**. You need [**Executive b0.1.2 for v0.40x**](https://github.com/Xoraurea/tpp-executive/releases/tag/b0.1.2-v0.31x-v0.40x) or a newer compatible build. If the main menu already says **Running Executive**, check the version there. [Executive setup instructions](https://github.com/Xoraurea/tpp-executive#setting-up-executive)
 
 1. Close the game, unzip [decision-desk.zip](https://github.com/vuyp/decision-desk-tpp/releases/latest/download/decision-desk.zip) and open the `decision-desk` folder.
 2. On **Windows**, double-click **Install Decision Desk.bat**. On **Linux**, open a terminal in that folder and run `sh install.sh`. On Steam Deck, use Desktop Mode.
@@ -57,11 +57,11 @@ You can run Decision Desk with just Executive. If a campaign already uses other 
 
 | Component | What you need |
 | --- | --- |
-| [The Political Process](https://store.steampowered.com/app/1184770/The_Political_Process/) | **v0.406 or v0.407**. On Linux use the Windows game through Steam Play (Proton). |
+| [The Political Process](https://store.steampowered.com/app/1184770/The_Political_Process/) | Tested on **v0.409**. Earlier releases also supported v0.406 and v0.407. On Linux use the Windows game through Steam Play (Proton). |
 | [Executive](https://github.com/Xoraurea/tpp-executive/releases/tag/b0.1.2-v0.31x-v0.40x) | **Required.** Use **b0.1.2** for TPP v0.40x or a newer compatible build. The v0.40x package includes the updated game page. |
 | [Juanma’s Better Election Maps, NBC News Edition](https://github.com/juanma-games/my-tpp-mods/releases/tag/v0.5.0) | **Recommended.** The district map views need county data. Tested with **v0.5.0** in `modFiles/better-maps`. The election count works without it. |
 | Ontari’s Baconator + AdvOp | Recommended alongside the map mod. Decision Desk supports Baconator **v1.0.x–v1.2.x**, including Congressional Crazies, Statewide Executive, Runoffs or Staggered Primaries, and Special Elections. Use the matching Framework. |
-| [Big Board](https://github.com/vuyp/big-board-tpp) | **Optional.** Use **v1.1.1 or newer** for smoother House results and to keep county estimates when you skip to the end. |
+| [Big Board](https://github.com/vuyp/big-board-tpp) | **Optional.** Use **v1.1.2 or newer** to follow regular and special elections on the same board. |
 | Redistricting Tool | Optional. **v1.0.0** is supported for importing maps. |
 
 ## Ratings and redistricting
@@ -77,7 +77,7 @@ If you use a modified Decision Desk from another mod pack, keep only one copy. T
 ## On election night
 
 - **Feed** shows new batches, lead changes, calls and corrections.
-- **Specials** appears when Baconator’s Special Elections is counting a race. Click a county for the candidate totals.
+- **Specials** lists the night’s special elections. Pick a race, then a county to see its vote. **State** and **Races** still show the regular ballot.
 - **State** breaks down the count. Check what’s still out and how a county compares with its benchmark.
 - **Desks** puts AP, DDHQ, Fox, NBC, ABC, CBS and CNN side by side. The game follows AP by default. You can switch in Settings.
 

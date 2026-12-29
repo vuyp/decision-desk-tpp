@@ -6,8 +6,8 @@
   "version": {
     "major": 1,
     "minor": 5,
-    "revision": 1,
-    "string": "v1.5.1"
+    "revision": 2,
+    "string": "v1.5.2"
   },
   "required_loader_version": {
     "major": 0,

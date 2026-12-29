@@ -56,7 +56,14 @@ const TYPE_LABELS = Object.assign({
 
 /* The kind of race on show: the game's open tab – or, while another mod has a tab of its own open for a
    statewide office (Lt. Governor, Attorney General …), that office; "all" for its overview of every office. */
-const shownType = () => baconator.shownOffice() || env.openType();
+const shownType = () => {
+    const type = baconator.shownOffice() || env.openType();
+    if(!ui.night || !specialTab() || ui.night.racesByType.has(type)) return type;
+    // A calendar tab can be on top of a regular off-year ballot. Keep
+    // State and Races on a regular office that is actually up tonight.
+    return ["president","governor","usSenate","usHouse"].find(key => ui.night.racesByType.has(key))
+        || ui.night.races[0]?.type || type;
+};
 const racesShown = type => (!ui.night ? [] : type === "all" ? [].concat(...offices.OFFICE_ORDER.map(key => ui.night.racesByType.get(key) || [])) : ui.night.racesByType.get(type) || []);
 const isPrimary = race => offices.isPrimaryStage(race.stage);
 /* A call in a few words: "Jaja wins", "Cornyn and Paxton to a runoff", "Becerra and Hilton advance". */
@@ -68,13 +75,13 @@ const outcomeText = (race, analysis) => {
 /* The candidates a call is for (one, or everyone who advances). */
 const calledFor = (race, analysis) => ((analysis || race.analysis).kind === "advance" ? (analysis || race.analysis).advancing : [(analysis || race.analysis).winner]);
 /* "U.S. Senate", "U.S. Senate · Democratic primary", "Governor · Runoff". */
-const contestLabel = race => { const stage = stageOf(race); return (TYPE_LABELS[race.type] || race.label) + (stage ? " · " + stage : ""); };
+const contestLabel = race => { const stage = race.special ? "Special" : stageOf(race); return (TYPE_LABELS[race.type] || race.label) + (stage ? " · " + stage : ""); };
 /* A contest's place in a table: "Texas", "TX-7"; on a primary night with its party, "Texas (D)"; a Senate
    special another mod counts (Night.outsideOf), "Montana (special)". */
 const placeLabel = (race, byDistrict) => {
     const place = byDistrict ? placeOf(race) || (TYPE_LABELS[race.type] || race.label) : race.stateName;
     return (shownType() === "all" ? (TYPE_LABELS[race.type] || race.label) + " · " : "") + place + (race.party ? " (" + (race.party === "N" ? "all" : race.party) + ")" : "") + (race.stage === "generalRunoff" ? " · runoff" : "")
-        + (race.outside && race.type === "usSenate" ? " (special)" : "");
+        + (race.special || race.outside && race.type === "usSenate" ? " (special)" : "");
 };
 const STATUS_TEXT = { open: "Polls open", early: "Too early to call", close: "Too close to call", recount: "Recount", tabulation: "Ranked-choice tabulation", called: "Projected" };
 /* The word in front of a feed entry. A call and a majority are a desk's, and the word is the desk's name
@@ -1009,7 +1016,6 @@ const specialNote = (type, stateId) => {
 
 const NO_RACE_HERE = "No contested race on this tab.";
 const renderStateView = (time) => {
-    if(specialTab()) return h("div", { class: "dd-empty" }, h("p", null, SPECIAL_TAB_NOTE));
     const type = shownType();
     const stateId = env.activeMap();
     /* (the national picture asked for by name – another mod's "Closest Races" button, taken over – stays
@@ -1048,7 +1054,6 @@ const soughtBy = race => {
 };
 
 const renderRaces = (time) => {
-    if(specialTab()) return h("div", { class: "dd-empty" }, h("p", null, SPECIAL_TAB_NOTE));
     const type = shownType();
     const races = racesShown(type).slice();
     if(!ui.night.races.length) return h("div", { class: "dd-empty" }, h("p", null, h("strong", null, "No contested race tonight.")));
@@ -1241,7 +1246,6 @@ const IDLE_TEXT = {
     special: ["Special election night", "Counted by the Special Elections mod."]
 };
 /* While a tab of the Special Elections mod is on show, the page is that mod's race, not one of the night's. */
-const SPECIAL_TAB_NOTE = "See Specials for county returns.";
 const specialTab = () => { try { return baconator.specialNight().tab; } catch(error) { return null; } };
 const idleText = () => {
     const reason = (ui.idle && ui.idle.reason) || "none";
@@ -1372,8 +1376,9 @@ function render(force) {
     ui.lastSignature = key;
     const dedicated = ui.idle?.reason === "special" || !ui.night && !!activeId;
     const specials = ui.tabs.querySelector('[data-view="special"]');
-    const canShow = dedicated || !!activeId || !!ui.night && ["usSenate","usHouse"].some(type=>
-        ui.night.outsideOf(type).some(r=>!r.bound));
+    const canShow = dedicated || !!activeId || specialResults.available(env.get) ||
+        !!ui.night && ["usSenate","usHouse"].some(type =>
+            ui.night.racesByType.get(type)?.some(r=>r.special) || ui.night.outsideOf(type,time).some(r=>!r.bound));
     if(specials) specials.style.display = canShow ? "" : "none";
     if(!canShow && ui.view==="special")ui.view=ui.night?"state":"settings";
     renderTicker(time);
@@ -1388,7 +1393,7 @@ function render(force) {
         ui.sub.textContent = "Special election";
         markTab("special");
         const scroll = ui.body.scrollTop;
-        const current = specialResults.collect(env,ui.night,!!activeId);
+        const current = specialResults.collect(env,ui.night);
         ui.specialSelection.state=env.activeMap();
         const next = specialResults.render(current,ui.specialSelection,()=>{ui.body.scrollTop=0;render(true)});
         clear(ui.body).appendChild(next);

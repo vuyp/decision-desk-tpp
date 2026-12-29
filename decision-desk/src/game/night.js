@@ -50,6 +50,7 @@ const deskList = require("../engine/desks.js");
 const { buildBenchmarks, sidesOf } = require("../engine/benchmarks.js");
 const baconator = require("../compat/baconator.js");
 const countyResults = require("../compat/county-results.js");
+const specialResults = require("../compat/special-results.js");
 const offices = require("../engine/offices.js");
 const { outlook, tippingPoint } = require("../engine/outlook.js");
 const { SETTLED } = require("../engine/closest.js");
@@ -796,6 +797,20 @@ class Night {
         return { index, margin: lead / board.countedVotes, votes: lead, counted: board.counted, called };
     }
 
+    // Entries added after planning can still follow the local clocks.
+    // A provider's published running count takes precedence.
+    externalCount(race, type, cands, time) {
+        const state = String(race.state || "").toUpperCase();
+        const complete = this.isComplete(time);
+        const live = cands.some(c => Number(c.currentVotes) > 0);
+        let clock = null;
+        if(!baconator.runoffBound(race) && (complete || !live)) {
+            const progress = this.stateProgress(state,time);
+            clock = { counted: progress?.fraction ?? 0, rows: complete ? [] : this.scheduledRows(null,time,state) };
+        }
+        return specialResults.read(this.readGame || (() => null),race,type,"cands",null,cands,complete,{},clock);
+    }
+
     /* The races of a chamber tonight that no desk here follows: a Senate special, which another mod sets up
        once the night is planned and counts itself. Each as the game's own list has it now, in the shape of a
        race as far as a table needs one:
@@ -806,7 +821,7 @@ class Night {
                    it; null before a vote is in }
        No desk calls them and no forecast has them: they are in the sums that need every seat (the tally of
        the national picture, the tipping point) and in the lists of the closest races. */
-    outsideOf(type) {
+    outsideOf(type, time = this.visibleTime?.() ?? this.lastTime) {
         if(type !== "usSenate" && type !== "usHouse") return [];
         const container = (this.containers || []).find(item => item.type === type);
         if(!container || !Array.isArray(container.elections)) return [];
@@ -818,20 +833,22 @@ class Night {
         if(theirs) theirs.forEach(race => { if(!listed.includes(race)) listed.push(race); });
         const number = value => Math.max(0, Number(value) || 0);
         const out = [];
+        const ids = new Map();
         listed.forEach(race => {
-            if(!race || typeof race !== "object" || !Array.isArray(race.cands) || followed.has(race) || (container.settled && container.settled.has(race)) || baconator.isBlank(race)) return;
+            if(!race || typeof race !== "object" || !Array.isArray(race.cands) || race.bmRecord || followed.has(race) || (container.settled && container.settled.has(race)) || baconator.isBlank(race)) return;
             const cands = race.cands.filter(cand => cand && typeof cand === "object");
             const stateId = String(race.state || "").toUpperCase();
-            if(!cands.length || !this.states.has(stateId)) return;
+            if(!cands.length || !/^[A-Z]{2}$/.test(stateId)) return;
             const final = cands.map(cand => number(cand.votes));
-            const now = cands.map(cand => number(cand.currentVotes));
-            const total = final.reduce((sum, value) => sum + value, 0);
+            const live = this.externalCount(race, type, cands, time);
+            const now = live?.reported || cands.map(cand => number(cand.currentVotes));
+            const total = live?.ballots ?? final.reduce((sum, value) => sum + value, 0);
             const counted = now.reduce((sum, value) => sum + value, 0);
             const top = (list, skip) => { let best = -1; list.forEach((value, at) => { if(at !== skip && (best === -1 || value > list[best])) best = at; }); return best; };
             const share = total > 0 ? Math.min(1, counted / total) : counted > 0 ? 1 : 0;
             /* (A race that goes to a runoff is never shown as won: it is over when its count is in.) */
             const bound = baconator.runoffBound(race);
-            const called = race.pW === true || (bound && share >= 0.9995);
+            const called = race.pW === true || live?.done || (bound && share >= 0.9995);
             /* (The winner is whoever the final count has ahead; while it is open, whoever leads the board.) */
             const winner = top(final, -1);
             const runnerUp = top(final, winner);
@@ -843,7 +860,11 @@ class Night {
                 result = { index, margin: other === -1 ? 1 : lead / counted, votes: lead, counted: share, called };
             }
             const district = type === "usHouse" && Number.isFinite(Number(race.district)) ? Number(race.district) : null;
-            out.push({ outside: true, id: type + ":" + stateId + (district !== null ? "-" + district : "") + ":outside", type, label: container.label, stateId, stateName: this.states.get(stateId).name, district,
+            const key = type + ":" + stateId + (district !== null ? "-" + district : "") + ":outside";
+            const ordinal = (ids.get(key) || 0) + 1;
+            ids.set(key, ordinal);
+            out.push({ outside: true, id: ordinal === 1 ? key : key + "-" + ordinal, type, label: container.label,
+                stateId, stateName: this.states.get(stateId)?.name || stateId, district, reported: now, publicRows: live?.rows,
                 source: race, cands, stage: "general", party: null, bound, ballots: total, countedVotes: counted,
                 analysis: bound && runnerUp !== -1 ? { kind: "advance", winner, runnerUp, advancing: [winner, runnerUp], runoff: true } : { kind: "outside", winner, runnerUp }, result });
         });
@@ -986,9 +1007,9 @@ class Night {
     /* Per-county picture at `time`: of one county-level race, or (race = null) of the state's count as a
        whole, where "votes" are the county's expected ballots. */
     countyRows(race, time, stateId) {
-        if(race?.outside) return countyResults.reportedRows(race.source, race.groupKey, race.cands,
-            race.cands.map(c=>Number(c.currentVotes)||0), race.result?.counted>=1);
+        if(race?.outside) return this.externalCount(race.source, race.type, race.cands, time)?.rows || [];
         const rows = this.scheduledRows(race, time, stateId);
+        if(race?.special && rows.length) return specialResults.roundRows(rows, this.board(race,time).reported);
         if(!race?.party || !rows.length || race.district != null || !race.timeline) return rows;
         const board = this.board(race, time);
         const hours = this.states.get(race.stateId)?.hours;
@@ -1044,6 +1065,7 @@ const buildNight = (env, options) => {
     const buildStarted = Date.now();
     const timing = { plan: 0, settle: 0, feed: 0, all: 0 };          // milliseconds: the states' plans, the desks' calls, the commentary
     const night = new Night();
+    night.readGame = env.get;
     night.visibleTime = () => Number(env.get("electNightTime")) || 0;
     night.seed = options.seed >>> 0;
     night.maxTime = Number(env.get("electNightMaxTime")) || 1200;
@@ -1166,7 +1188,9 @@ const buildNight = (env, options) => {
                 if(unscheduled) return;
                 /* (Not the races shown already decided on a night that is not theirs: the other November races on
                    the night of a runoff.) */
-                const race = container.data.elections.find(entry => entry && String(entry.state || "").toUpperCase() === id && !baconator.isSettled(entry));
+                const race = container.data.elections.find(entry => entry && String(entry.state || "").toUpperCase() === id && !baconator.isSettled(entry)
+                    && (container.type !== "usSenate" || (!entry.bmRecord && !entry.bmPrepared && !entry.bmEventPrimary && groupsOf(entry).some(group =>
+                        group.cands.some(c => c && paced(c.updates, sched, baconator.isTonights(entry)))))));
                 if(!race || !Array.isArray(race.counties)) return;
                 const raceCountyByName = new Map(race.counties.map(county => [county.name, county]));
                 const marked = baconator.isTonights(race);
@@ -1245,9 +1269,38 @@ const buildNight = (env, options) => {
             }
         });
 
+        /* Event-run Senate specials have county totals but often no update
+           lists. Baconator takes them out of the regular count. Give each
+           contest its own read on this state's clocks without writing to
+           the game's flags, update arrays or candidate records. */
+        const senate = containers.find(container => container.type === "usSenate");
+        if(senate) {
+            let number = 0;
+            for(const race of senate.elections) {
+                if(!race || race.bmRecord || upperId(race.state) !== id || baconator.isBlank(race) ||
+                    baconator.isSettled(race) || baconator.runoffBound(race) ||
+                    countyTargets.some(target => target.race === race)) continue;
+                if(!Array.isArray(race.cands) && !race.bmEventPrimary) continue;
+                const key = "special" + (++number === 1 ? "" : "-" + number);
+                for(const group of groupsOf(race)) {
+                    const { cands: members, primary } = group;
+                    if(members.some(c => !c?.name || Number(c.currentVotes) > 0)) continue;
+                    const votes = specialResults.countyMatrix(race, group.key, members, counties.map(c => c.name));
+                    if(!votes?.some(row => row.some(n => n > 0))) continue;
+                    const party = primary ? {dem:"D", rep:"R", allCands:"N"}[group.key] : null;
+                    countyContests.push({ id: "usSenate|" + key + "|" + group.key, type: "usSenate", primary, fixed: true,
+                        rounds: 0, cands: members.map(blocOf), votes });
+                    countyTargets.push({ container: senate, race, group, members, entries: [], virtual: true,
+                        extra: { stage: primary ? "primary" : "general", party, special: key }, tab: null });
+                }
+            }
+        }
+
         /* The offices another mod adds: counted county by county like a governor's race, in lists of that
            mod's own. Nothing of the game's is filled for them (`virtual`); the curves are kept with the race. */
-        if(!unscheduled) extras.filter(item => String(item.stateId || "").toUpperCase() === id).forEach(item => {
+        // An off-year statewide office may be the only contest in its state.
+        // In that case the local clocks above still cover the state's counties.
+        extras.filter(item => String(item.stateId || "").toUpperCase() === id).forEach(item => {
             const members = item.race.cands.filter(cand => cand && typeof cand === "object" && String(cand.name || "").trim());
             if(!members.length) return;
             const byName = new Map((Array.isArray(item.race.counties) ? item.race.counties : []).map(county => [county && county.name, county]));
@@ -1266,7 +1319,7 @@ const buildNight = (env, options) => {
                 members, entries: counties.map(() => members.map(() => null)), virtual: true, extra: item, tab });
         });
 
-        if(unscheduled && !areaContests.length) return;                 // nothing of this state is being counted tonight
+        if(unscheduled && !areaContests.length && !countyContests.length) return;                 // nothing of this state is being counted tonight
 
         /* How many reports each schedule is planned in: what its lists have room for (see the top of the file). */
         grids.forEach(grid => { grid.steps = stepsFor(grid.lists, grid.sched, grid.steps); });
@@ -1378,7 +1431,8 @@ const buildNight = (env, options) => {
             const closes = Number.isFinite(extra.closes) && extra.closes > state.start + 1e-6 ? extra.closes : null;
             const timeline = desk.buildTimeline(state.start, target.members.length, timelineSources, closes === null ? null : [closes]);
             addClock(timeline.times);
-            const raceId = target.container.type + ":" + id + (extra.district !== null ? "-" + extra.district : "") + (party ? ":" + party : "") + (stage === "primaryRunoff" || stage === "generalRunoff" ? ":runoff" : "");
+            const raceId = target.container.type + ":" + id + (extra.district !== null ? "-" + extra.district : "") + (party ? ":" + party : "") + (stage === "primaryRunoff" || stage === "generalRunoff" ? ":runoff" : "")
+                + (given?.special ? ":" + given.special : "");
             const caution = rng.fork("desk|" + raceId).logNormal(0.1);
             /* The game's own flag for the race, where it has one that can be set. */
             const bound = !primary && !given && baconator.runoffBound(target.race);
@@ -1388,7 +1442,7 @@ const buildNight = (env, options) => {
                 district: extra.district, native: flagged ? target.race : { pW: false }, flagged, source: target.race, cands,
                 /* the game's own candidate objects (whose lists the plan filled), and which of the race's lists they are */
                 members: target.members, groupKey: target.group.key,
-                stage, party, extra: Boolean(given),
+                stage, party, extra: Boolean(given && !given.special), special: Boolean(given?.special),
                 start: extra.start, timeline, caution, turnout: state.turnout,
                 callFromIndex: closes === null ? null : Math.max(0, timeline.times.findIndex(time => time >= closes - 1e-9)),
                 countySources: extra.countySources || null, areaSource: extra.areaSource || null,
@@ -1531,7 +1585,7 @@ const buildNight = (env, options) => {
             if(post) post.phases.forEach(entry => entry.items.forEach(item => { (sources[item.county].reports = sources[item.county].reports || []).push(item.step); }));
             return follow(target, sources, { district: null, start: state.start, countySources: sources, post, bench, closes: plan.hours.lastClose,
                 rounds: marks.rounds ? marks.rounds[contestIndex] : null,
-                curves: target.virtual ? { state: result.state, county: result.county, names: counties.map(county => county.name) } : null });
+                curves: target.virtual && !target.extra?.special ? { state: result.state, county: result.county, names: counties.map(county => county.name) } : null });
         });
         areaTargets.forEach((target, contestIndex) => {
             const result = plan.areaContests[contestIndex];
@@ -1588,7 +1642,8 @@ const buildNight = (env, options) => {
         const have = new Set(extras.map(extraKey));
         const fresh = (Array.isArray(more) ? more : []).filter(item => usableExtra(item) && !have.has(extraKey(item)));
         if(!fresh.length) return 0;
-        const touched = new Set(fresh.map(item => String(item.stateId || "").toUpperCase()).filter(id => night.states.has(id)));
+        const available = new Set(allSchedules.filter(isSchedule).map(sched => upperId(sched.id)));
+        const touched = new Set(fresh.map(item => upperId(item.stateId)).filter(id => available.has(id)));
         if(!touched.size) return 0;
         const started = Date.now();
         const before = night.races.length;

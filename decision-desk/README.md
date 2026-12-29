@@ -30,11 +30,11 @@ are made of, and the leadership and running-mate options change who holds those 
 
 | Component | What you need |
 | --- | --- |
-| [The Political Process](https://store.steampowered.com/app/1184770/The_Political_Process/) | **v0.406 or v0.407**. On Linux use the Windows game through Steam Play (Proton). |
+| [The Political Process](https://store.steampowered.com/app/1184770/The_Political_Process/) | Tested on **v0.409**. Earlier releases also supported v0.406 and v0.407. On Linux use the Windows game through Steam Play (Proton). |
 | [Executive](https://github.com/Xoraurea/tpp-executive/releases/tag/b0.1.2-v0.31x-v0.40x) | **Required.** Use **b0.1.2** for TPP v0.40x or a newer compatible build. The v0.40x package includes the updated game page. |
 | [Juanma’s Better Election Maps, NBC News Edition](https://github.com/juanma-games/my-tpp-mods/releases/tag/v0.5.0) | **Recommended.** The district map views need county data. Tested with **v0.5.0** in `modFiles/better-maps`. The election count works without it. |
 | Ontari’s Baconator + AdvOp | Recommended alongside the map mod. Decision Desk supports Baconator **v1.0.x–v1.2.x**, including Congressional Crazies, Statewide Executive, Runoffs or Staggered Primaries, and Special Elections. Use the matching Framework. |
-| [Big Board](https://github.com/vuyp/big-board-tpp) | **Optional.** Use **v1.1.1 or newer** for smoother House results and to keep county estimates when you skip to the end. |
+| [Big Board](https://github.com/vuyp/big-board-tpp) | **Optional.** Use **v1.1.2 or newer** to follow regular and special elections on the same board. |
 | Redistricting Tool | Optional. **v1.0.0** is supported for importing maps. |
 
 ## Install or update
@@ -245,7 +245,7 @@ by default: **Leadership elections** (Congressional Crazies), **Running mates** 
 - **Better Election Maps** (NBC NEWS Edition v0.5.0). District maps are drawn on its county maps and shown
   on its House pages and state maps. None of its files is changed.
 - **Baconator's Mod** v1.0.x to v1.2.x. Primary weeks, runoffs and the statewide offices are reported and
-  called. The Special Elections calendar counts its own races. **Specials** follows those returns, including on nights with only specials. A Senate special joins the tally when the game shows a winner. Where both mods elect leaders, pick running mates or list the closest races, a setting chooses.
+  called. **Specials** follows the calendar’s returns. When a Senate special has county results but no schedule, Decision Desk counts it on the state’s county clocks. Where both mods elect leaders, pick running mates or list the closest races, a setting chooses.
   On the legislature and city tabs the closest races are always that mod's list.
 - **Redistricting Tool** v1.0.0. See above. Its files are never changed.
 - The mod hooks game functions and replaces none. It can be added to a save or removed from one at any
@@ -311,6 +311,12 @@ in `engine/closest.js`.
 You are welcome to share and modify this mod.
 
 ## Changes
+
+**1.5.2**
+
+- Fixed Senate specials that stayed at zero votes through the end of election night.
+- Kept the regular ballot available when a special opens first. You can follow both Senate races when a state elects two senators.
+- Fixed statewide races that went missing in years when the state had no governor election.
 
 **1.5.1**
 

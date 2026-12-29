@@ -34,7 +34,7 @@
      config.json        defaults you can edit */
 
 {
-    const VERSION = "1.5.1";
+    const VERSION = "1.5.2";
     const TAG = "[Decision Desk]";
     const mod = {};
     let initialised = false;

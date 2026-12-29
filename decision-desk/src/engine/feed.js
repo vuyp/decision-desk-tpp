@@ -90,7 +90,10 @@ const officeOf = race => ((race.type === "stateHouse" || race.type === "stateSen
    "Florida State House · District 98", "Mayor". */
 const capitalised = text => (text ? text.charAt(0).toUpperCase() + text.slice(1) : "");
 /* The stage of a contest, where it is not simply the general election: "Democratic primary", "Runoff". */
-const stageOf = race => capitalised(offices.stageWords(race.stage, race.party));
+const stageOf = race => {
+    const stage = capitalised(offices.stageWords(race.stage, race.party));
+    return race.special ? (stage ? "Special · " + stage : "Special") : stage;
+};
 const titleOf = race => {
     const place = placeOf(race);
     const stage = stageOf(race);

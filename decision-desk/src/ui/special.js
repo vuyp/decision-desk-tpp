@@ -2,14 +2,29 @@
 const { h,fmt }=require("./dom");
 const source=require("../compat/special-results");
 
-function collect(env,night,active){
-    if(active || !night) return source.active(env.get);
-    const out=[];
+function collect(env,night){
+    const out=source.active(env.get);
+    if(!night || globalThis.specialElectionCalendar?.specialNight?.state?.session)return out;
+    const time=env.time?.()??night.visibleTime?.()??night.lastTime;
     for(const type of ["usSenate","usHouse"]) {
-        for(const r of night.outsideOf?.(type)||[]) {
-            if(!r.source || r.bound)continue;
-            const item=source.read(env.get,r.source,type,"cands",null,r.cands,r.result?.counted>=1,r);
-            if(item)out.push(item);
+        for(const r of night.racesByType?.get(type)||[]) {
+            if(!r.special)continue;
+            const board=night.board(r,time);
+            const reported=board.reported.map(Math.round);
+            const called=night.status(r,time)==="called";
+            out.push({id:r.id,type,stateId:r.stateId,district:r.district,party:r.party,cands:r.cands,
+                reported,counted:board.counted,done:board.done,total:reported.reduce((a,b)=>a+b,0),
+                winner:called?r.analysis.winner:-1,rows:night.countyRows(r,time)});
+        }
+        for(const r of night.outsideOf?.(type,time)||[]) {
+            if(!r.source || r.bound || r.source.bmRecord)continue;
+            if(r.reported) {
+                out.push({...r,total:r.countedVotes,counted:r.result?.counted||0,rows:r.publicRows||[],
+                    winner:r.result?.called?r.result.index:-1});
+            } else {
+                const item=source.read(env.get,r.source,type,"cands",null,r.cands,r.result?.counted>=1,r);
+                if(item)out.push(item);
+            }
         }
     }
     return out;
@@ -67,4 +82,4 @@ function render(items,view,change) {
         }))));
     return card;
 }
-module.exports={collect,render,title};
+module.exports={available:source.available,collect,render,title};

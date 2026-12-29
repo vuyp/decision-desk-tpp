@@ -146,7 +146,7 @@ const plan = (plannedFor, extras) => buildNight(env, {
     year: plannedFor.year, week: plannedFor.week, extras,
     context: { senateHoldovers: senateHoldovers(env), vicePresidentSide: vicePresidentSide(env),
         /* (what the raters made of a general-election race going in, where they rated it) */
-        ratings: ratings ? race => { try { return race.stage === "general" ? ratings(race.type, race.stateId, race.district, plannedFor.year) : null; } catch(error) { return null; } } : null },
+        ratings: ratings ? race => { try { return race.stage === "general" && !race.special ? ratings(race.type, race.stateId, race.district, plannedFor.year) : null; } catch(error) { return null; } } : null },
     baseline: baseline ? (office, stateId) => baseline(office, stateId, plannedFor.year) : null,
     polls: polls ? (office, stateId, race) => polls(office, stateId, plannedFor.year, race) : null
 });
