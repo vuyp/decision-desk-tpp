@@ -89,3 +89,45 @@ assert.equal(runoff(3,'D',field.slice(1)),null);
 delete globalThis.bmPrimaryRunoffs;
 assert.equal(runoff(3,'D',field),null);
 console.log('Passed Better Maps layout, ballot selection and runoff checks');
+
+// The 0.5.0 path must not run the 0.6.0 module adapter, change the
+// installed initializer or disable the user's Baconator providers.
+const {choices}=require(path.join(base,'src/maps-settings'));
+const priorExec=globalThis.Executive;
+const oldStore=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+try{
+ const original=()=>{};
+ const registry={
+  'better-maps-nbc':{version:{major:0,minor:5,revision:0},exports:{init:original}},
+  'election-big-board':{},'decision-desk':{},'ontari-special-elections':{},
+  'ontari-staggered-primaries':{exports:{init:original}},
+  'ontari-statewide-executive':{exports:{init:original}}
+ };
+ const prefs={opening:'maps',specialOpening:'native',count:'maps',house:'maps',statewide:'maps',calendar:'maps',specials:'maps'};
+ globalThis.Executive={mods:{registry}};
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+  getItem:key=>JSON.stringify(key==='tpp:vuyp:maps:v1'?prefs:{auto:false})
+ }});
+ bridge.prepare();
+ const stable=bridge.current();
+ assert.equal(stable.classic,true);
+ assert.deepEqual(choices(stable,registry).map(([key])=>key),['opening','specialOpening']);
+ assert.equal(bridge.prefers('opening'),true);
+ for(const k of ['specialOpening','count','house','statewide','calendar','specials'])assert.equal(bridge.prefers(k),false,k);
+ for(const id of ['better-maps-nbc','ontari-staggered-primaries','ontari-statewide-executive'])assert.equal(registry[id].exports.init,original);
+ bridge.prepare();
+ assert.equal(bridge.current(),stable,'second mod replaced configuration');
+ assert.deepEqual(choices({adapted:true},registry).map(([key])=>key),['opening','specialOpening','count','house','statewide','calendar','specials']);
+ assert.deepEqual(choices({}, {'decision-desk':{}}).map(([key])=>key),['count','house']);
+ assert.deepEqual(choices({classic:true}, {'decision-desk':{}}),[]);
+ globalThis.Executive={mods:{registry}};
+ registry['better-maps-nbc'].version.minor=7;
+ bridge.prepare();
+ assert.equal(bridge.current(),undefined,'unknown revision must be left intact');
+}finally{
+ if(priorExec)globalThis.Executive=priorExec;
+ else delete globalThis.Executive;
+ if(oldStore)Object.defineProperty(globalThis,'localStorage',oldStore);
+ else delete globalThis.localStorage;
+}
+console.log('Passed Better Maps 0.5.0 baseline and 0.6.0 preference checks');

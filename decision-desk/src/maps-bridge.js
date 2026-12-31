@@ -51,11 +51,15 @@ function read(name){
  try{return (0,eval)(name)}catch{return undefined}
 }
 function preference(){
+ // Respect an existing manual-open choice until the player changes it.
+ let opening='native';
+ try{if(JSON.parse(localStorage.getItem('tpp:big-board:1'))?.auto===false)opening='maps'}catch{}
+ const fallback={opening,specialOpening:opening};
  try{
   const value=JSON.parse(localStorage.getItem(STORE));
-  if(value&&typeof value==='object'&&!Array.isArray(value))return value;
+  if(value&&typeof value==='object'&&!Array.isArray(value))return {...fallback,...value};
  }catch{}
- return {};
+ return fallback;
 }
 function loaded(entry,name='main.js'){
  if(!entry?._modPath)return;
@@ -157,7 +161,17 @@ function prepare(){
  const mods=globalThis.Executive?.mods,reg=mods?.registry,entry=reg?.[ID];
  if(!entry||mods[KEY])return;
  const v=entry.version;
- if(+v?.major!==0||+v?.minor!==6||+v?.revision!==0)return;
+ if(+v?.major!==0||+v?.revision!==0)return;
+ // 0.5.0 is the baseline. Its Framework patch works as shipped. Only
+ // share the opening view, never carry over a 0.6 simulator choice.
+ if(+v.minor===5){
+  if(reg['election-big-board']){
+   const {opening,specialOpening}=preference();
+   mods[KEY]={classic:true,ready:true,settings:{opening,specialOpening}};
+  }
+  return;
+ }
+ if(+v.minor!==6)return;
  const state={settings:preference(),ready:false,offices,runoff};
  const frame=reg['ontari-framework'];
  const patch=loaded(frame,'better-maps-patch.js')?.exports;
@@ -229,6 +243,7 @@ function install(){
  if(!state?.ready||state.options)return;
  state.options=true;
  require('./maps-settings').install(state,STORE,preference,reg);
+ if(state.classic)return;
  // On installations without the Framework use the House controller's
  // existing visibility test. The underlying state map stays available.
  if(reg['decision-desk']&&!prefers('house')&&globalThis.bmHouseNightTools){

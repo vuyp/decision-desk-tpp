@@ -36,7 +36,7 @@
 {
     const mapsBridge = require("./src/maps-bridge.js");
     mapsBridge.prepare();
-    const VERSION = "1.5.3";
+    const VERSION = "1.5.4";
     const TAG = "[Decision Desk]";
     const mod = {};
     let initialised = false;

@@ -22,6 +22,10 @@ For a read-only check against a real installation run `"Install Decision Desk.ba
 
 `decision-desk/config.example.json` matches the built-in defaults in `src/settings.js`. Change them together. Never commit a player's `config.json`. Check the version in both `main.js` and `manifest.json` when tagging a new release.
 
+## Better Maps compatibility
+
+Keep **Better Maps (NBC) v0.5.0 with Baconator** working in every release. Test a regular count, a special and a combined ballot on this setup before checking newer versions. The v0.6.0 integration must leave v0.5.0's code, election rules and saved preferences alone. Keep the shared coverage settings in sync across Big Board and Decision Desk.
+
 ## Publishing a release
 
 Use the version string in `manifest.json` for the tag. Attach the ZIPs and checksum file from `dist/`. Keep the filenames stable so the links on the project page continue to work. The full and Lite downloads must contain the same mod files.

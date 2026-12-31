@@ -1204,33 +1204,36 @@ const renderSettings = () => {
         h("select", { class: "dd-select", onchange: event => { settings.set(key, event.target.value === "own"); env.playClick(); render(true); } },
             [["own", "Decision Desk"], ["theirs", theirs]].map(([value, label]) => h("option", { value, selected: (settings.get(key) !== false) === (value === "own") ? true : null }, label))));
     const skew = Number(settings.get("partisanSkew"));
+    const maps = ui.hooks?.mapsBridge;
+    const coverage = maps?.current()?.show;
     return h("div", { class: "dd-settings" },
-        ui.hooks?.mapsBridge?.current()?.show ? h("button", {class:"dd-link", onclick:ui.hooks.mapsBridge.current().show}, "Election coverage…") : null,
-        ui.hooks?.mapsBridge?.prefers('count') ? null : toggle("realisticReporting", "Realistic reporting", "From the next election night."),
-        toggle("realisticCalls", "Decision desk calls", "Off: no recounts or reporting errors either."),
-        h("label", { class: "dd-setting dd-setting-select" },
-            h("span", null, h("strong", null, "The game follows")),
-            h("select", { class: "dd-select", onchange: event => { settings.set("followDesk", event.target.value); env.playClick(); render(true); } },
-                deskChoices().map(desk => h("option", { value: desk.id, selected: desk.id === String(settings.get("followDesk") || "ap").toLowerCase() ? true : null }, desk.name)))),
-        toggle("otherDesks", "Other decision desks"),
-        toggle("recounts", "Recounts"),
-        toggle("reportingErrors", "Reporting errors and canvass"),
-        h("label", { class: "dd-setting dd-setting-range" },
-            h("span", null, h("strong", null, "Partisan gap between ballot types"), h("span", { class: "dd-setting-note" }, "0 none · 1 real · 2 double")),
-            h("input", { type: "range", min: "0", max: "2", step: "0.1", value: String(Number.isFinite(skew) ? Math.min(2, Math.max(0, skew)) : 1), oninput: event => { settings.set("partisanSkew", Number(event.target.value)); event.target.nextSibling.textContent = Number(event.target.value).toFixed(1); } }),
-            h("span", { class: "dd-setting-value" }, (Number.isFinite(skew) ? Math.min(2, Math.max(0, skew)) : 1).toFixed(1))),
-        toggle("districtMaps", "Congressional district maps", "Needs Better Election Maps."),
-        toggle("realisticRedistricting", "Realistic redistricting", "Off: the game's own numbers."),
-        optIn("toolMaps", "Use the Redistricting Tool's maps", "Not recommended: this mod then draws no districts."),
-        toggle("midDecade", "Mid-decade redistricting", "Needs Realistic redistricting."),
-        optIn("separateIncumbents", "Keep House incumbents apart", "After a redraw. A state losing seats may still have to pair members."),
+        coverage ? h("button", { class: "dd-link", onclick: coverage }, "Election coverage…") : null,
+        maps?.prefers('count') ? null : [
+            toggle("realisticReporting", "Realistic reporting", "Applies next election night."),
+            toggle("realisticCalls", "Race calls", "Recounts and reporting errors need race calls."),
+            h("label", { class: "dd-setting dd-setting-select" },
+                h("span", null, h("strong", null, "Use calls from")),
+                h("select", { class: "dd-select", onchange: event => { settings.set("followDesk", event.target.value); env.playClick(); render(true); } },
+                    deskChoices().map(desk => h("option", { value: desk.id, selected: desk.id === String(settings.get("followDesk") || "ap").toLowerCase() ? true : null }, desk.name)))),
+            toggle("otherDesks", "Other decision desks"),
+            toggle("recounts", "Recounts"),
+            toggle("reportingErrors", "Reporting errors and canvass"),
+            h("label", { class: "dd-setting dd-setting-range" },
+                h("span", null, h("strong", null, "Partisan gap between ballot types"), h("span", { class: "dd-setting-note" }, "0 off · 1 standard · 2 double")),
+                h("input", { type: "range", min: "0", max: "2", step: "0.1", value: String(Number.isFinite(skew) ? Math.min(2, Math.max(0, skew)) : 1), oninput: event => { settings.set("partisanSkew", Number(event.target.value)); event.target.nextSibling.textContent = Number(event.target.value).toFixed(1); } }),
+                h("span", { class: "dd-setting-value" }, (Number.isFinite(skew) ? Math.min(2, Math.max(0, skew)) : 1).toFixed(1)))
+        ],
+        maps?.prefers('house') ? null : toggle("districtMaps", "Congressional district maps", "Requires Better Maps."),
+        toggle("realisticRedistricting", "Realistic redistricting"),
+        optIn("toolMaps", "Use the Redistricting Tool's maps", "Replaces Decision Desk’s district plans."),
+        toggle("midDecade", "Mid-decade redistricting", "Requires realistic redistricting."),
+        optIn("separateIncumbents", "Keep House incumbents apart", "A state that loses seats may still have to pair incumbents."),
         toggle("ratings", "Race ratings"),
-        crazies.present() ? choice("leadership", "Leadership elections", "Baconator") : toggle("leadership", "Realistic leadership elections", "Off: the game's own."),
-        baconator.picksRunningMates() ? choice("runningMates", "Running mates", "Baconator") : toggle("runningMates", "Realistic running mates", "Off: the game's own."),
+        crazies.present() ? choice("leadership", "Leadership elections", "Baconator") : toggle("leadership", "Realistic leadership elections"),
+        baconator.picksRunningMates() ? choice("runningMates", "Running mates", "Baconator") : toggle("runningMates", "Realistic running mates"),
         baconator.listsClosest() ? choice("closestRaces", "Closest races", "Baconator") : null,
         toggle("showTicker", "Clock and headline strip"),
-        toggle("openDeskOnStart", "Open the Desk when the night starts", "Or press D."),
-        h("p", { class: "dd-note" }, "Decision Desk v" + (ui.hooks.version || "") + " · more in config.json · not affiliated with any news organization"));
+        toggle("openDeskOnStart", "Open Decision Desk on election night", "Press D to open or close it."));
 };
 
 /* The desks there are to choose from: tonight's, or (with no night running) the ones the settings give. */
@@ -1241,11 +1244,11 @@ function deskChoices() {
 
 /* A night the mod is not reporting: say why, and keep the settings within reach. */
 const IDLE_TEXT = {
-    maps: ["Better Maps is reporting tonight", "Change the count in Election coverage."],
+    maps: ["Better Maps is reporting tonight", ""],
     off: ["Realistic reporting is off", "Switch it on below for the next election night."],
     failed: ["Decision Desk could not start tonight", "The game is reporting the results itself."],
     none: ["Not reporting tonight", ""],
-    special: ["Special election night", "Counted by the Special Elections mod."]
+    special: ["Special election night", "Baconator is counting the votes."]
 };
 /* While a tab of the Special Elections mod is on show, the page is that mod's race, not one of the night's. */
 const specialTab = () => { try { return baconator.specialNight().tab; } catch(error) { return null; } };
