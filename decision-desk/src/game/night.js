@@ -51,6 +51,7 @@ const { buildBenchmarks, sidesOf } = require("../engine/benchmarks.js");
 const baconator = require("../compat/baconator.js");
 const countyResults = require("../compat/county-results.js");
 const specialResults = require("../compat/special-results.js");
+const mapCoverage = require("../maps-bridge.js");
 const offices = require("../engine/offices.js");
 const { outlook, tippingPoint } = require("../engine/outlook.js");
 const { SETTLED } = require("../engine/closest.js");
@@ -1475,7 +1476,9 @@ const buildNight = (env, options) => {
                 let slots = marked.length >= 2 ? marked : null;
                 if(!slots && !marked.length && rule && order.length >= 2 && share < rule.threshold) slots = order.slice(0, 2);
                 if(!slots && !marked.length && party === "N" && stage === "primary" && order.length > 2) slots = order.slice(0, 2);       // an all-party primary sends two on
-                if(slots) race.advance = { slots, runoff: Boolean(rule) && share < rule.threshold, threshold: rule ? rule.threshold : null, week: rule ? baconator.runoffWeekAfter(week, rule) : null };
+                const scheduled = !race.special && stage === "primary" && mapCoverage.runoff(year,race.type,id,race.district,party,race.cands);
+                if(scheduled) race.advance = scheduled;
+                else if(slots) race.advance = { slots, runoff: Boolean(rule) && share < rule.threshold, threshold: rule ? rule.threshold : null, week: rule ? baconator.runoffWeekAfter(week, rule) : null };
                 else if(rule && order.length >= 3) race.outright = { threshold: rule.threshold, week: baconator.runoffWeekAfter(week, rule) };
             } else if(!given && (target.container.type === "usSenate" || target.container.type === "governor") && order.length >= 3) {
                 /* A general election won outright in a state that would otherwise have held a runoff: the

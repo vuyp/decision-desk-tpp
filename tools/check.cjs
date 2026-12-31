@@ -35,3 +35,4 @@ console.log(manifest.version.string, 'default settings and version passed');
 require('./elections.cjs');
 require('./reporting.cjs');
 require('./specials.cjs');
+require('./maps.cjs');

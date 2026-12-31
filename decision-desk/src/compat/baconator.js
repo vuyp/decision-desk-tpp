@@ -193,6 +193,9 @@ const officeRaces = (year, week) => {
             out.push({ type: office.type, label: office.label, stateId: upper(parts[0] || race.state), stage: general ? "general" : parts[2] === "runoff" ? "primaryRunoff" : "primary", party, key, race });
         });
     });
+    for(const added of require("../maps-bridge.js").offices(year,week)){
+        if(!out.some(row=>row.type===added.type && row.stateId===added.stateId && row.party===added.party))out.push(added);
+    }
     return out;
 };
 
@@ -220,6 +223,8 @@ const officeResults = (from, to) => {
 /* Which of their offices is on show on the election-night screen right now: one of our types, "all" for
    their overview of every office, or null when none of their tabs is open. */
 const shownOffice = () => {
+    const maps = globalThis.bmStatewideOfficesUi?.nightState;
+    if(maps?.active && isOfficeType(maps.office))return maps.office;
     const bar = tabs();
     if(!bar || typeof bar.isSelected !== "function") return null;
     if(attempt(() => bar.isSelected("ltgovNight"), false)) return "ltGovernor";

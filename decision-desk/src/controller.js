@@ -201,6 +201,7 @@ const ensureNight = () => {
     const plannedFor = pending;
     pending = null;
     planned = null;
+    if(require("./maps-bridge.js").prefers("count")) { idle = { reason: "maps", detail: "" }; return; }
     if(settings.get("realisticReporting") === false) { idle = { reason: "off", detail: "" }; return; }
     if(!plannedFor.liveTypes.length) return;
     const started = Date.now();
@@ -379,6 +380,8 @@ const controller = {
                 night.drive(time);
             }
             emit("open", night);
+            // The new map publishes its slate only after the night screen exists.
+            if(night && globalThis.bmStatewideOfficesUi) setTimeout(replan, 0);
         });
 
         const ticking = pre("electNightUpdateData", tickBefore);

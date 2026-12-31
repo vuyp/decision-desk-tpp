@@ -32,9 +32,9 @@ are made of, and the leadership and running-mate options change who holds those 
 | --- | --- |
 | [The Political Process](https://store.steampowered.com/app/1184770/The_Political_Process/) | Tested on **v0.409**. Earlier releases also supported v0.406 and v0.407. On Linux use the Windows game through Steam Play (Proton). |
 | [Executive](https://github.com/Xoraurea/tpp-executive/releases/tag/b0.1.2-v0.31x-v0.40x) | **Required.** Use **b0.1.2** for TPP v0.40x or a newer compatible build. The v0.40x package includes the updated game page. |
-| [Juanma’s Better Election Maps, NBC News Edition](https://github.com/juanma-games/my-tpp-mods/releases/tag/v0.5.0) | **Recommended.** The district map views need county data. Tested with **v0.5.0** in `modFiles/better-maps`. The election count works without it. |
+| [Juanma’s Better Election Maps, NBC News Edition](https://github.com/juanma-games/my-tpp-mods/releases/tag/v0.6.0) | **Recommended.** The district map views need county data. Tested with **v0.6.0** and **v0.5.0** in `modFiles/better-maps`. The election count works without it. |
 | Ontari’s Baconator + AdvOp | Recommended alongside the map mod. Decision Desk supports Baconator **v1.0.x–v1.2.x**, including Congressional Crazies, Statewide Executive, Runoffs or Staggered Primaries, and Special Elections. Use the matching Framework. |
-| [Big Board](https://github.com/vuyp/big-board-tpp) | **Optional.** Use **v1.1.2 or newer** to follow regular and special elections on the same board. |
+| [Big Board](https://github.com/vuyp/big-board-tpp) | **Optional.** Use **v1.1.3 or newer** to follow regular and special elections on the same board. |
 | Redistricting Tool | Optional. **v1.0.0** is supported for importing maps. |
 
 ## Install or update
@@ -242,7 +242,19 @@ by default: **Leadership elections** (Congressional Crazies), **Running mates** 
 
 ## Compatibility
 
-- **Better Election Maps** (NBC NEWS Edition v0.5.0). District maps are drawn on its county maps and shown
+### Better Maps 0.6.0
+
+Open **Options → Election coverage → Edit**. Choose which mod handles each feature, save, then restart TPP. The same choices are available in **Decision Desk → Settings** and **Big Board → Help** when those mods are installed.
+
+By default, Big Board opens on election night, Decision Desk counts and calls races, and the House tab uses the campaign’s districts. You can use Better Maps for any of those separately. **B** still opens Big Board if you switch the opening screen.
+
+If you use Baconator, its statewide offices, primary calendar and special coverage take priority. Choosing Better Maps for statewide offices or primaries replaces the corresponding Baconator module for that session. Better Maps has its own officeholders and uses standard primary dates. Pick the setup you want before loading a campaign. Switching providers doesn’t transfer candidates or results.
+
+The menu only lists features you have installed. The compatibility fix runs in memory. You don’t need to edit Better Maps or Baconator.
+
+### Other integrations
+
+- **Better Election Maps** (NBC NEWS Edition v0.6.0 and v0.5.0). District maps are drawn on its county maps and shown
   on its House pages and state maps. None of its files is changed.
 - **Baconator's Mod** v1.0.x to v1.2.x. Primary weeks, runoffs and the statewide offices are reported and
   called. **Specials** follows the calendar’s returns. When a Senate special has county results but no schedule, Decision Desk counts it on the state’s county clocks. Where both mods elect leaders, pick running mates or list the closest races, a setting chooses.
@@ -311,6 +323,13 @@ in `engine/closest.js`.
 You are welcome to share and modify this mod.
 
 ## Changes
+
+**1.5.3**
+
+- Fixed election night getting stuck with Better Maps 0.6.0 and Baconator Framework 1.2.0. The House tab now loads the campaign map one state at a time.
+- Added **Options → Election coverage** to choose between overlapping features. The board can show Better Maps’ statewide races and primary runoffs.
+- Fixed special Senate results changing when you opened the map.
+- The in-game mod list now credits **vuyp**.
 
 **1.5.2**
 

@@ -1205,7 +1205,8 @@ const renderSettings = () => {
             [["own", "Decision Desk"], ["theirs", theirs]].map(([value, label]) => h("option", { value, selected: (settings.get(key) !== false) === (value === "own") ? true : null }, label))));
     const skew = Number(settings.get("partisanSkew"));
     return h("div", { class: "dd-settings" },
-        toggle("realisticReporting", "Realistic reporting", "From the next election night."),
+        ui.hooks?.mapsBridge?.current()?.show ? h("button", {class:"dd-link", onclick:ui.hooks.mapsBridge.current().show}, "Election coverage…") : null,
+        ui.hooks?.mapsBridge?.prefers('count') ? null : toggle("realisticReporting", "Realistic reporting", "From the next election night."),
         toggle("realisticCalls", "Decision desk calls", "Off: no recounts or reporting errors either."),
         h("label", { class: "dd-setting dd-setting-select" },
             h("span", null, h("strong", null, "The game follows")),
@@ -1240,6 +1241,7 @@ function deskChoices() {
 
 /* A night the mod is not reporting: say why, and keep the settings within reach. */
 const IDLE_TEXT = {
+    maps: ["Better Maps is reporting tonight", "Change the count in Election coverage."],
     off: ["Realistic reporting is off", "Switch it on below for the next election night."],
     failed: ["Decision Desk could not start tonight", "The game is reporting the results itself."],
     none: ["Not reporting tonight", ""],
@@ -1560,6 +1562,7 @@ const setOpen = open => {
 };
 
 const onKey = event => {
+    if(document.getElementById("tpp-election-coverage"))return;
     if(!ui.host || !ui.host.isConnected) return;
     const target = event.target;
     if(target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;

@@ -34,7 +34,9 @@
      config.json        defaults you can edit */
 
 {
-    const VERSION = "1.5.2";
+    const mapsBridge = require("./src/maps-bridge.js");
+    mapsBridge.prepare();
+    const VERSION = "1.5.3";
     const TAG = "[Decision Desk]";
     const mod = {};
     let initialised = false;
@@ -42,6 +44,7 @@
     mod.init = () => {
         if(initialised) return;
         initialised = true;
+        mapsBridge.install();
         const env = require("./src/game/env.js");
         const settings = require("./src/settings.js");
         const controller = require("./src/controller.js");
@@ -457,7 +460,7 @@
             controller.on("view", () => districtLayer.refresh());
             surveyor.on(event => { if(event === "redrawn" || event === "mapped" || event === "source") districtLayer.refresh(); });
         }
-        if(mapdata.available()) {
+        if(mapdata.available() && !mapsBridge.prefers('house')) {
             /* Better Election Maps asks for a state's House map by the state's name or its two letters. */
             let codes = null;
             const codeFor = fileId => {
@@ -472,10 +475,10 @@
             houseMaps.install({
                 codeFor,
                 /* (not while the player has the redistricting tool's maps shown instead: then that mod reads its own files) */
-                has: stateId => settings.get("districtMaps") !== false && settings.get("toolMaps") !== true && atlas.ready() && atlas.has(stateId) && atlas.seats(stateId) >= 2,
+                has: stateId => settings.get("districtMaps") !== false && settings.get("toolMaps") !== true && atlas.ready() && atlas.has(stateId) && atlas.seats(stateId) >= 2 && (!globalThis.bmHouseNight?.night?.active || atlas.settled(stateId)),
                 svg: stateId => atlas.houseSvg(stateId)
             });
-        } else {
+        } else if(!mapdata.available()) {
             console.log(TAG + " no county maps found next to this mod: district maps are off (they are drawn on Better Election Maps' county maps)");
         }
 
@@ -544,7 +547,7 @@
             const last = shifts.previousSameSeat(seatIndexes.get(night), { office: race.type, stateId: race.stateId, district, klass: special !== null ? special : entry ? Number(entry.senateClass) : null, year: night.year, special: special !== null });
             return last ? last.winnerSide : null;
         };
-        deskUi.install({ version: VERSION, openShifts, heldBy: previousSide, canOpenState: stateId => betterMaps.canOpenState(stateId), openState: stateId => betterMaps.openState(stateId) });
+        deskUi.install({ mapsBridge, version: VERSION, openShifts, heldBy: previousSide, canOpenState: stateId => betterMaps.canOpenState(stateId), openState: stateId => betterMaps.openState(stateId) });
 
         /* Better Election Maps' hover box marks whoever leads the count as the projected winner; when the desk
            has called a race for a candidate who is behind, put the mark where it belongs (see the file). */
